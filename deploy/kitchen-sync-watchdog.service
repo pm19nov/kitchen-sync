@@ -1,0 +1,15 @@
+# Restarts the server or the browser when they are running but no longer working (see server/src/watchdog.ts).
+[Unit]
+Description=Kitchen Sync watchdog
+After=kitchen-sync.service
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=@ROOT@
+ExecStart=@NODE@ --max-old-space-size=48 dist/node/server/src/cli/watchdog.js
+Restart=always
+RestartSec=5
+MemoryMax=120M
+
+[Install]
+WantedBy=default.target

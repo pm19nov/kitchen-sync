@@ -1,0 +1,239 @@
+/**
+ * The display's entry point: polls the API, builds the context the display draws from, and re-renders on
+ * each minute. A failed request keeps the last good data on screen and shows the "Offline" badge.
+ *
+ *   ?view=week       pin one scene (today, week, month, ambient)
+ *   ?at=07:40        pretend it is this time today (household zone); ?at=2026-11-26T07:40 for another day
+ *   ?demo=1          add sample events, so a quiet calendar still shows what a busy day looks like
+ */
+import '@fontsource/inter/200.css';
+import '@fontsource/inter/300.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import './styles.css';
+
+import { type Agenda, buildAgenda } from '../../shared/agenda.js';
+import { type Countdown, countdowns, type DayPhase, dayPhase, nextUp, type NextUp } from '../../shared/brief.js';
+import { sampleEvents } from '../../shared/sample.js';
+import { dateKey, zonedParts, zonedToInstant } from '../../shared/time.js';
+import { setClockFormat } from '../../shared/format.js';
+import type { CalendarEvent, DisplayConfig, Photo, Sourced, SystemStats, Weather } from '../../shared/types.js';
+import { getJson } from './api.js';
+import { createDisplay } from './glass.js';
+
+export interface Ctx {
+  now: Date;
+  tz: string;
+  config: DisplayConfig;
+  weather: Weather | null;
+  events: CalendarEvent[];
+  photos: Photo[];
+  agenda: Agenda;
+  phase: DayPhase;
+  next: NextUp | null;
+  countdowns: Countdown[];
+  offline: boolean;
+}
+
+const MINUTE = 60_000;
+const params = new URLSearchParams(location.search);
+const demo = params.get('demo') === '1';
+const atParam = params.get('at');
+
+let config: DisplayConfig | null = null;
+let weather: Sourced<Weather> | null = null;
+let events: Sourced<CalendarEvent[]> | null = null;
+let photos: Sourced<Photo[]> | null = null;
+const failing = new Set<string>();
+let offsetMs: number | null = null;
+
+/** The display's notion of "now": real time, or the ?at= time, still ticking. */
+function now(tz: string): Date {
+  if (offsetMs === null) {
+    offsetMs = 0;
+    const m = atParam?.match(/^(?:(\d{4}-\d{2}-\d{2})T)?(\d{1,2}):(\d{2})$/);
+    if (m) {
+      const real = new Date();
+      offsetMs = zonedToInstant(m[1] ?? dateKey(real, tz), Number(m[2]), Number(m[3]), tz).getTime() - real.getTime();
+    }
+  }
+  return new Date(Date.now() + offsetMs);
+}
+
+const stage = document.getElementById('stage')!;
+const display = createDisplay();
+stage.replaceChildren(display.element);
+
+/**
+ * Draws everything from the latest data. Never throws: a bug in one render must not stop the polling loops or
+ * the clock that call it. A failure is logged and counted (enough of them reload the page), and the heartbeat
+ * stops once renders keep failing, so the watchdog restarts the browser.
+ */
+function render(): void {
+  try {
+    draw();
+  } catch (err) {
+    console.error('[render] failed', err);
+    onPageError();
+  }
+}
+
+function draw(): void {
+  if (!config) return;
+  const tz = config.timezone;
+  const t = now(tz);
+  const all = [...(events?.data ?? []), ...(demo ? sampleEvents(t, tz) : [])];
+  const agenda = buildAgenda(all, t, tz);
+  const phase = dayPhase(t, tz);
+  stage.className = `stage phase-${phase}`;
+  display.update({
+    now: t,
+    tz,
+    config,
+    weather: weather?.data ?? null,
+    events: all,
+    photos: photos?.data ?? [],
+    agenda,
+    phase,
+    next: nextUp(agenda, t),
+    countdowns: countdowns(all, t, tz),
+    offline: failing.size > 0 || !!weather?.stale || !!events?.stale,
+  });
+  lastRenderOk = Date.now();
+}
+let lastRenderOk = 0;
+
+let seenVersion: string | null = null;
+
+/** Polls one endpoint forever, retrying sooner while it fails (but never in a tight loop). */
+function poll<T>(
+  key: string,
+  path: string,
+  every: number,
+  set: (v: T) => void,
+  { timeoutMs, redraw = true }: { timeoutMs?: number; redraw?: boolean } = {},
+): void {
+  const tick = async () => {
+    let ok = false;
+    try {
+      set(await getJson<T>(path, timeoutMs));
+      ok = true;
+    } catch (err) {
+      console.warn(`[poll] ${path} failed`, err);
+    }
+    // Scheduled first, so nothing below can ever end this loop.
+    setTimeout(tick, ok ? every : Math.min(every, 30_000));
+    if (!redraw) return;
+    if (ok) failing.delete(key);
+    else failing.add(key);
+    render();
+  };
+  void tick();
+}
+
+/** Re-render on each minute boundary: the clock, "ended" events and the scene schedule all change on the minute. */
+function tickClock(): void {
+  setTimeout(tickClock, MINUTE - (Date.now() % MINUTE) + 50);
+  render();
+  nightlyReload();
+}
+
+// ---------- Self-healing ----------
+// The watchdog (deploy/) restarts the browser if these heartbeats stop: a frozen page, a crashed tab or an
+// error page never sends one. The page also repairs itself where it can.
+
+const loadedAt = Date.now();
+
+/** "Alive and drawing": sent every 30 s, but only while renders are succeeding (one runs every minute). */
+async function heartbeat(): Promise<void> {
+  if (Date.now() - lastRenderOk > 2 * MINUTE) return;
+  const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+  const heapMb = memory ? Math.round(memory.usedJSHeapSize / 1024 / 1024) : null;
+  // A slow leak shouldn't grow forever: start fresh well before it could matter.
+  if (heapMb !== null && heapMb > HEAP_RELOAD_MB) void safeReload('memory');
+  try {
+    await fetch('/api/heartbeat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ view: display.current() ?? 'none', heapMb, uptimeSeconds: Math.round((Date.now() - loadedAt) / 1000) }),
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    // The server is down; the watchdog deals with that.
+  }
+}
+const HEAP_RELOAD_MB = 250;
+
+/** A fresh start every night at 3:30 AM (household time), so nothing can build up over weeks. */
+function nightlyReload(): void {
+  if (!config || Date.now() - loadedAt < 60 * MINUTE) return;
+  const { hour, minute } = zonedParts(new Date(), config.timezone);
+  if (hour === 3 && minute === 30) void safeReload('nightly');
+}
+
+/** Errors piling up means something is wrong that a reload may fix (at most one reload per 10 minutes). */
+const errorTimes: number[] = [];
+function onPageError(): void {
+  const t = Date.now();
+  errorTimes.push(t);
+  while (errorTimes.length && t - errorTimes[0]! > 10 * MINUTE) errorTimes.shift();
+  if (errorTimes.length >= 20 && t - loadedAt > 10 * MINUTE) void safeReload('errors');
+}
+
+/**
+ * Reloads only while the server answers: reloading while it is down would swap a working (if imperfect) screen
+ * for Chromium's "can't connect" page. If it is down, the next trigger tries again.
+ */
+let reloading = false;
+async function safeReload(reason: string): Promise<void> {
+  if (reloading) return;
+  try {
+    const res = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
+    if (!res.ok) return;
+  } catch {
+    return;
+  }
+  reloading = true;
+  console.warn(`[self-heal] reloading (${reason})`);
+  location.reload();
+}
+window.addEventListener('error', onPageError);
+window.addEventListener('unhandledrejection', onPageError);
+setInterval(() => void heartbeat(), 30_000);
+
+/** Scale the fixed 1920×1080 stage to fit the window (a no-op on the TV itself). */
+function fitStage(): void {
+  const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  stage.style.transform = scale === 1 ? '' : `scale(${scale})`;
+}
+
+window.addEventListener('resize', fitStage);
+fitStage();
+
+let statsStarted = false;
+poll<DisplayConfig>('config', '/api/config', MINUTE, (c) => {
+  // A restarted server may bring new code or settings: reload to pick them up.
+  // Until the reload happens (it waits for the server to answer), keep the old version so the next poll retries.
+  if (seenVersion !== null && c.serverVersion !== seenVersion) {
+    void safeReload('server restarted');
+    return;
+  }
+  seenVersion = c.serverVersion;
+  setClockFormat(c.clock);
+  config = c;
+  if (c.systemStats !== 'off' && !statsStarted) {
+    statsStarted = true;
+    // Device stats (CPU, memory, temperature) update in place without a full render: a render replays the
+    // panes' entrance motion, and stats change too often for that. A failed fetch doesn't count as "offline".
+    poll<SystemStats>('system', '/api/system', 20_000, (st) => config && display.system(st, config.systemStats, config.temperatureUnit), {
+      timeoutMs: 5_000,
+      redraw: false,
+    });
+  }
+});
+poll<Sourced<Weather>>('weather', '/api/weather', 5 * MINUTE, (w) => (weather = w));
+poll<Sourced<CalendarEvent[]>>('events', '/api/events', 2 * MINUTE, (e) => (events = e));
+// The very first album sync downloads every photo, which can take a minute or two on the Pi.
+poll<Sourced<Photo[]>>('photos', '/api/photos', 5 * MINUTE, (p) => (photos = p), { timeoutMs: 3 * MINUTE });
+tickClock();

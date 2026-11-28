@@ -1,0 +1,216 @@
+import path from 'node:path';
+import { z } from 'zod';
+import { parseHoursRange, parseRotation } from '../../shared/views.js';
+import type { ClockFormat, SystemStatsMode, TemperatureUnit, ViewSchedule, WeekStart } from '../../shared/types.js';
+import { type Feed, parseFeeds } from './calendar/feeds.js';
+
+const optionalText = z
+  .string()
+  .trim()
+  .transform((v) => v || undefined)
+  .optional();
+
+/** Apple's app-specific passwords look like abcd-efgh-ijkl-mnop. Catch a regular password pasted by mistake. */
+const appPassword = optionalText.pipe(
+  z
+    .string()
+    .regex(
+      /^[a-z]{4}-[a-z]{4}-[a-z]{4}-[a-z]{4}$/,
+      'Must be an app-specific password (xxxx-xxxx-xxxx-xxxx), never your Apple account password',
+    )
+    .optional(),
+);
+
+/** A case-insensitive choice with aliases, e.g. "C" or "celsius" → 'C'. */
+function choice<T extends string | number>(name: string, options: Record<string, T>, fallback: T) {
+  return z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      const key = (v ?? '').trim().toLowerCase();
+      if (!key) return fallback;
+      const value = options[key];
+      if (value === undefined) {
+        ctx.addIssue({ code: 'custom', message: `${name} must be one of: ${Object.keys(options).join(', ')}` });
+        return z.NEVER;
+      }
+      return value;
+    });
+}
+
+/** Comma-separated names: "Work, Holidays" → ["Work", "Holidays"]. */
+const list = z
+  .string()
+  .default('')
+  .transform((v) =>
+    v
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+
+const schema = z
+  .object({
+    PORT: z.coerce.number().int().min(1).max(65535).default(8787),
+    HOST: z.string().default('127.0.0.1'),
+    DATA_DIR: z.string().default('./data'),
+    STATIC_DIR: z.string().default('./dist/web'),
+    LATITUDE: z.coerce.number().min(-90).max(90),
+    LONGITUDE: z.coerce.number().min(-180).max(180),
+    LOCATION_NAME: z.string().trim().max(40).default(''),
+    TIMEZONE: z.string().refine(isValidTimeZone, 'Not a valid IANA time zone').default('America/New_York'),
+    NAME_YOU: z.string().default('You'),
+    NAME_PARTNER: z.string().default('Partner'),
+    NAME_FAMILY: z.string().default('Family'),
+    PHOTOS_ALBUM_URL: z
+      .string()
+      .trim()
+      .transform((v) => v || undefined)
+      .pipe(
+        z
+          .string()
+          .startsWith('https://www.icloud.com/sharedalbum/', 'Must be an https://www.icloud.com/sharedalbum/ link')
+          .refine((v) => /#[0-9A-Za-z_-]{10,}/.test(v), 'Missing the album token after "#". In .env, wrap the link in double quotes')
+          .optional(),
+      )
+      .optional(),
+    ICLOUD_YOU_USER: optionalText,
+    ICLOUD_YOU_APP_PASSWORD: appPassword,
+    ICLOUD_PARTNER_USER: optionalText,
+    ICLOUD_PARTNER_APP_PASSWORD: appPassword,
+    CALENDARS_HIDE: list,
+    CALENDARS_FAMILY: list,
+    CALENDARS_MEALS: list,
+    VIEW_WEEK_HOURS: z
+      .string()
+      .default('')
+      .transform((v, ctx) => {
+        try {
+          return parseHoursRange(v);
+        } catch (err) {
+          ctx.addIssue({ code: 'custom', message: (err as Error).message });
+          return z.NEVER;
+        }
+      }),
+    VIEW_ROTATION: z
+      .string()
+      .default('today:3, week:1, month:1, ambient:1')
+      .transform((v, ctx) => {
+        try {
+          return parseRotation(v);
+        } catch (err) {
+          ctx.addIssue({ code: 'custom', message: (err as Error).message });
+          return z.NEVER;
+        }
+      }),
+    TEMPERATURE_UNIT: choice<TemperatureUnit>('TEMPERATURE_UNIT', { f: 'F', fahrenheit: 'F', c: 'C', celsius: 'C' }, 'F'),
+    CLOCK_FORMAT: choice<ClockFormat>('CLOCK_FORMAT', { '12h': '12h', '12': '12h', '24h': '24h', '24': '24h' }, '12h'),
+    WEEK_START: choice<WeekStart>('WEEK_START', { sunday: 0, sun: 0, monday: 1, mon: 1 }, 0),
+    SYSTEM_STATS: choice<SystemStatsMode>('SYSTEM_STATS', { on: 'on', alerts: 'alerts', off: 'off' }, 'on'),
+    PHOTOS_FOLDER: optionalText,
+    CALDAV_URL: z.string().url().default('https://caldav.icloud.com/'),
+    PHOTO_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(3600).default(30),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  })
+  .superRefine((e, ctx) => {
+    for (const who of ['YOU', 'PARTNER'] as const) {
+      const user = e[`ICLOUD_${who}_USER`];
+      const pass = e[`ICLOUD_${who}_APP_PASSWORD`];
+      if (!!user !== !!pass) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [user ? `ICLOUD_${who}_APP_PASSWORD` : `ICLOUD_${who}_USER`],
+          message: 'Set both the Apple account email and its app-specific password, or neither',
+        });
+      }
+    }
+  });
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface Config {
+  port: number;
+  host: string;
+  dataDir: string;
+  staticDir: string;
+  latitude: number;
+  longitude: number;
+  locationName: string;
+  timezone: string;
+  names: { you: string; partner: string; family: string };
+  display: { temperatureUnit: TemperatureUnit; clock: ClockFormat; weekStart: WeekStart; systemStats: SystemStatsMode };
+  photos: {
+    /** iCloud shared album link (secret). */
+    albumUrl: string | null;
+    /** A local folder of pictures, used instead of (or as well as) the album. */
+    folder: string | null;
+    intervalSeconds: number;
+    /** Where processed photos are stored. */
+    dir: string;
+  };
+  calendar: {
+    serverUrl: string;
+    accounts: { person: 'you' | 'partner'; username: string; password: string }[];
+    hidden: string[];
+    family: string[];
+    meals: string[];
+    feeds: Feed[];
+  };
+  views: ViewSchedule;
+  logLevel: string;
+}
+
+/** Reads and validates configuration. Throws with a readable message listing every problem. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const result = schema.safeParse(env);
+  if (!result.success) {
+    const problems = result.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Invalid configuration (see .env.example):\n${problems}`);
+  }
+  const e = result.data;
+  return {
+    port: e.PORT,
+    host: e.HOST,
+    dataDir: path.resolve(e.DATA_DIR),
+    staticDir: path.resolve(e.STATIC_DIR),
+    latitude: e.LATITUDE,
+    longitude: e.LONGITUDE,
+    locationName: e.LOCATION_NAME,
+    timezone: e.TIMEZONE,
+    names: { you: e.NAME_YOU, partner: e.NAME_PARTNER, family: e.NAME_FAMILY },
+    display: { temperatureUnit: e.TEMPERATURE_UNIT, clock: e.CLOCK_FORMAT, weekStart: e.WEEK_START, systemStats: e.SYSTEM_STATS },
+    calendar: {
+      serverUrl: e.CALDAV_URL,
+      accounts: [
+        ...(e.ICLOUD_YOU_USER && e.ICLOUD_YOU_APP_PASSWORD
+          ? [{ person: 'you' as const, username: e.ICLOUD_YOU_USER, password: e.ICLOUD_YOU_APP_PASSWORD }]
+          : []),
+        ...(e.ICLOUD_PARTNER_USER && e.ICLOUD_PARTNER_APP_PASSWORD
+          ? [{ person: 'partner' as const, username: e.ICLOUD_PARTNER_USER, password: e.ICLOUD_PARTNER_APP_PASSWORD }]
+          : []),
+      ],
+      hidden: e.CALENDARS_HIDE,
+      family: e.CALENDARS_FAMILY,
+      meals: e.CALENDARS_MEALS,
+      feeds: parseFeeds(env),
+    },
+    views: {
+      week: e.VIEW_WEEK_HOURS,
+      rotation: e.VIEW_ROTATION,
+    },
+    photos: {
+      albumUrl: e.PHOTOS_ALBUM_URL ?? null,
+      folder: e.PHOTOS_FOLDER ? path.resolve(e.PHOTOS_FOLDER) : null,
+      intervalSeconds: e.PHOTO_INTERVAL_SECONDS,
+      dir: path.resolve(e.DATA_DIR, 'photos'),
+    },
+    logLevel: e.LOG_LEVEL,
+  };
+}

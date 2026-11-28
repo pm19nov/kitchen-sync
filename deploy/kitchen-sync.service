@@ -1,0 +1,24 @@
+# The Kitchen Sync server (systemd user service). A template: deploy/install.sh fills in @ROOT@ and @NODE@.
+[Unit]
+Description=Kitchen Sync server
+After=network-online.target
+Wants=network-online.target
+# Never give up restarting (the default stops after 5 quick failures).
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=@ROOT@
+# Cap the JS heap; the server normally uses ~100 MB.
+ExecStart=@NODE@ --max-old-space-size=256 dist/node/server/src/index.js
+Restart=always
+RestartSec=2
+# Exit code 78 means a mistake in .env: restarting won't fix it (the journal says what to change).
+RestartPreventExitStatus=78
+# Hard ceiling: if it ever balloons, it is killed and restarted rather than starving the browser.
+MemoryMax=600M
+# Lower priority than the browser, so photo processing never makes the screen stutter.
+Nice=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=default.target

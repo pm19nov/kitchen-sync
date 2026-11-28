@@ -1,0 +1,28 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Runtime data: caches hold your calendar events, photos are your family's pictures. Never commit.
+data/
+
+# Secrets. Only the documented template is tracked.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Personal notes and local instructions (household plan, old mockups, CLAUDE.local.md)
+private/
+*.local.md
+*.local.*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.vscode/*
+!.vscode/extensions.json
+.idea/

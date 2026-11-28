@@ -1,0 +1,121 @@
+# Architecture
+
+Kitchen Sync is a small Node server and a framework-free web page, both written in TypeScript.
+
+- **The server** fetches, validates and caches the data, processes the photos and watches the device.
+- **The page** draws the display and runs full-screen in Chromium.
+
+```
+ iCloud CalDAV ─┐
+ calendar links ─┼─► CachedSource ─┐                         ┌─ Chromium kiosk (the display)
+ Open-Meteo    ─┤   (memory+disk) ├─► Fastify  /api/*  ◄────┤   polls, renders each minute,
+ iCloud album  ─┤                 │            /photos/*     │   heartbeat every 30 s
+ photo folder  ─┘   photo sync ───┘                          │
+                    SystemMonitor ──► /api/system            └─ watchdog (separate process)
+                                                                 reads /api/health every 15 s
+```
+
+## Code layout
+
+| Path | |
+|---|---|
+| `shared/` | Code used by both sides, pure and tested: time zones (`time.ts`), formatting, the agenda (`agenda.ts`), "what matters now" (`brief.ts`), the screen schedule (`views.ts`), month grids, emoji rules, system-alert levels, types. |
+| `server/src/config.ts` | Validates `.env` with zod. Lists every problem at once. |
+| `server/src/cache.ts` | `CachedSource`, the offline-first cache behind every data source. |
+| `server/src/calendar/` | CalDAV client, iCalendar expansion (recurrence, exceptions, DST), household merge rules, calendar links, presets. |
+| `server/src/photos/` | iCloud shared-album client, local-folder client, sync, and image processing (sharp). |
+| `server/src/system.ts` | CPU, memory, temperature and Pi power flags, read from `/proc` and `/sys`. |
+| `server/src/watchdog.ts` | The watchdog's decision logic (pure, tested). `cli/watchdog.ts` runs it. |
+| `web/src/main.ts` | Polling, the minute clock, heartbeat and self-healing on the page. |
+| `web/src/glass.ts` | The four screens, the glass panes, keyboard navigation and the stats pill. |
+| `web/src/fader.ts` | The photo crossfade, and whether a photo fills the screen or is shown whole. |
+| `deploy/` | systemd user units (templates), the kiosk launcher, `install.sh` and `uninstall.sh`. |
+
+## Data sources and caching
+
+Every source is a `CachedSource` with these behaviours:
+
+- **Fresh data from memory** while it is younger than its TTL. After that, the next request triggers a refresh.
+- **Stale-while-revalidate:** a request that already has data waits at most 5 s for a refresh, then answers with
+  what it has. A slow upstream never makes the display wait.
+- **Failures keep the last good copy,** flagged `stale: true`, and back off before retrying, so an outage isn't hammered.
+- **Refreshes time out** (2 minutes by default, 30 for the photo sync), so a hung network call can't wedge a source.
+- **Persisted to disk atomically** (temporary file, then rename). After a reboot without network, the display still
+  shows the last data.
+- **One in-flight refresh** is shared by all concurrent callers.
+
+| Source | TTL | Notes |
+|---|---|---|
+| Weather (Open-Meteo) | 15 min | Cache file per temperature unit. |
+| iCloud calendars | 5 min | All-or-nothing across accounts, so one failing account never silently drops a person's events. |
+| Each calendar link | 15 min | Independent: one bad link only marks the calendar stale. |
+| Photos | 10 min | Downloads only new or changed photos. Removes deleted ones. Album and folder sync together, all or nothing. |
+
+The calendar window runs from yesterday to a week ahead, and also covers the whole month grid (for either week start).
+Recurring events are expanded inside it, with a cap on runaway rules.
+
+## API
+
+All endpoints are `GET`, return JSON and send `Cache-Control: no-store`, except where noted.
+
+| Endpoint | Returns |
+|---|---|
+| `/api/config` | Display settings: time zone, place name, people, formats, screen schedule, photo interval. `serverVersion` changes on each server start; the page reloads when it does. |
+| `/api/weather` | `Sourced<Weather>`: current conditions, 7 days and 12 hours, in `unit`. |
+| `/api/events` | `Sourced<CalendarEvent[]>`, merged from every calendar source. 503 only if none is available. |
+| `/api/photos` | `Sourced<Photo[]>`, each with `url` and `blurUrl` under `/photos/`. |
+| `/photos/<id>.jpg`, `/photos/<id>.blur.jpg` | The processed images (immutable, cached 7 days). Nothing else in the data folder is served. |
+| `/api/system` | `SystemStats`: CPU %, memory, SoC °C, Pi power flags, load, uptime. |
+| `/api/health` | Every source's `fetchedAt`, `stale` and `lastError`; the display's last heartbeat; the device stats; server memory and uptime. |
+| `POST /api/heartbeat` | Sent by the display every 30 s, but only while renders are succeeding. Body: `{view, heapMb, uptimeSeconds}`, at most 1 KB. |
+
+`Sourced<T>` is `{ data: T, fetchedAt: ISO, stale: boolean, source: string }`. The types are in `shared/types.ts`.
+
+## Self-healing
+
+Recovery is layered: each layer handles a failure the one below it can't see.
+
+1. **Process exits** → systemd restarts it within 2–3 s (`Restart=always`, no start limit).
+2. **Unexpected exception in the server** → it logs and exits on purpose, so it is restarted clean instead of carrying
+   on in an unknown state. A configuration error exits with 78, and is not retried.
+3. **Server alive but not answering** → the watchdog restarts it after 3 missed checks.
+4. **Display alive but not drawing** (frozen page, crashed tab, error page) → its heartbeat stops, and the watchdog
+   restarts the browser after 90 s. It allows 120 s after startup, and restarts are at least 120 s apart.
+5. **Inside the page:**
+   - a render error is caught, so it can't stop the polling or the clock;
+   - 20 errors in 10 minutes, a JS heap over 250 MB, or 3:30 AM → the page reloads. It only reloads while the server
+     answers, so it never trades a working screen for a "can't connect" page.
+6. **Whole system frozen** → the hardware watchdog reboots the Pi.
+
+The watchdog's decision is a pure function (`decide(health, state, now)`) and is fully unit-tested. You can watch it
+think on any machine with `npm run watchdog -- --dry-run`.
+
+## Performance rules
+
+These were measured with Chrome on a 1920×1080 kiosk. The Pi 4 GPU is roughly 5–8× slower than a laptop's.
+
+| | GPU process | Page |
+|---|---|---|
+| An early design with panes floating forever and looping icons | 88% | 41% |
+| Now, idle Home/Month screen | ~3% | ~1% |
+| Now, with a photo crossfade every 30 s | ~8% | ~3% |
+
+What made the difference, and what contributions must keep:
+
+- **Nothing animates forever.** A gentle infinite "float" alone cost about 60% of a core, because the browser redraws
+  60 times a second for as long as anything moves. Motion plays once when a screen appears; the festival sparkles are
+  a single burst.
+- **Only `opacity` and `transform` are animated** (the GPU composites them without repainting).
+- **No live blur:** `backdrop-filter` is too slow on a Pi. Each glass pane instead shows the aligned part of a 480 px
+  blurred copy that is made once, when the photo is synced. Each pane's layer is only as big as the pane.
+- **Photos are stored at 1920 px** and decoded before they fade in. Hidden screens get `visibility: hidden`.
+- **The stats pill updates in place,** without a full re-render, which would replay the entrance motion.
+- **On the server,** sharp runs on one thread with no cache, and the server runs at lower priority than the browser.
+
+## Testing
+
+`npm test` runs 210+ Vitest tests, mostly on the data layer: time zones and DST, recurrence, all-day and multi-day
+events, the agenda, the schedule, the caches (offline, timeouts, corrupt files), the iCloud and CalDAV clients against
+recorded responses, photo sync and processing, configuration, the system parsers and the watchdog decisions.
+
+To see the display at any moment, open `?demo=1&at=2026-12-24T18:00&view=week`.

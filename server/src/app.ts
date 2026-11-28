@@ -1,0 +1,154 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import fastifyStatic from '@fastify/static';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { CalendarEvent, DisplayConfig, Photo, Sourced, SystemStats, Weather } from '../../shared/types.js';
+import { type CachedSource, SourceUnavailableError } from './cache.js';
+import { mergeEvents } from './calendar/household.js';
+import type { Config } from './config.js';
+import type { StoredPhoto } from './photos/library.js';
+import type { SystemMonitor } from './system.js';
+
+export interface Sources {
+  weather: CachedSource<Weather>;
+  /** iCloud (or sample data) plus one source per calendar link; each caches and fails independently. */
+  events: CachedSource<CalendarEvent[]>[];
+  photos: CachedSource<StoredPhoto[]>;
+}
+
+export interface AppOptions {
+  config: Config;
+  sources: Sources;
+  /** Device stats for the display's stats pill and /api/health; omitted in tests that don't need them. */
+  system?: Pick<SystemMonitor, 'current'>;
+  logger?: boolean | { level: string };
+}
+
+const startedAt = Date.now();
+
+/** What the display reports every 30 s, proving it is alive and drawing (the watchdog restarts it if this stops). */
+const heartbeatSchema = z.object({
+  view: z.string().max(16),
+  heapMb: z.number().nonnegative().max(100_000).nullable(),
+  uptimeSeconds: z.number().nonnegative(),
+});
+type Heartbeat = z.infer<typeof heartbeatSchema>;
+
+export async function buildApp({ config, sources, system, logger = false }: AppOptions): Promise<FastifyInstance> {
+  // Routine polling (the display asks every few seconds) isn't logged: on a Pi that would be ~30k journal lines a
+  // day. Errors and warnings still are.
+  const app = Fastify({ logger, disableRequestLogging: true });
+
+  // Data must always be live from our own cache, never from the browser's HTTP cache.
+  app.addHook('onSend', async (req, reply) => {
+    if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof SourceUnavailableError) {
+      req.log.warn(err.message);
+      return reply.code(503).send({ error: err.message });
+    }
+    // Client mistakes (bad JSON, too large, not found) keep their 4xx code; only real faults are 500s.
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) return reply.code(status).send({ error: (err as Error).message });
+    req.log.error(err);
+    return reply.code(500).send({ error: 'Internal error' });
+  });
+
+  app.get('/api/config', async (): Promise<DisplayConfig> => ({
+    timezone: config.timezone,
+    locationName: config.locationName,
+    people: {
+      you: { name: config.names.you },
+      partner: { name: config.names.partner },
+      family: { name: config.names.family },
+    },
+    photoIntervalSeconds: config.photos.intervalSeconds,
+    views: config.views,
+    ...config.display,
+    serverVersion: String(startedAt),
+  }));
+
+  app.get('/api/weather', () => sources.weather.get());
+  app.get('/api/events', async (): Promise<Sourced<CalendarEvent[]>> => {
+    const results = await Promise.allSettled(sources.events.map((s) => s.get()));
+    const ok = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    if (ok.length === 0) {
+      const first = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      throw first?.reason ?? new SourceUnavailableError('calendar', 'no calendars configured');
+    }
+    // One feed being down shouldn't blank the others: show what we have, flagged as stale.
+    return {
+      data: mergeEvents(ok.map((r) => r.data)),
+      fetchedAt: ok.map((r) => r.fetchedAt).sort()[0]!,
+      stale: ok.length < results.length || ok.some((r) => r.stale),
+      source: 'calendar',
+    };
+  });
+
+  app.get('/api/photos', async (): Promise<Sourced<Photo[]>> => {
+    const stored = await sources.photos.get();
+    return {
+      ...stored,
+      // `source` is internal sync bookkeeping; the display gets just what it draws.
+      data: stored.data.map(({ source: _source, ...p }) => ({ ...p, url: `/photos/${p.id}.jpg`, blurUrl: `/photos/${p.id}.blur.jpg` })),
+    };
+  });
+
+  mkdirSync(config.photos.dir, { recursive: true });
+  // Photo files are named by their iCloud id and never change, so browsers may cache them.
+  // Only *.jpg directly in the folder is reachable; nothing else in the data directory is served.
+  await app.register(fastifyStatic, {
+    root: config.photos.dir,
+    prefix: '/photos/',
+    decorateReply: false,
+    index: false,
+    maxAge: '7d',
+    immutable: true,
+    allowedPath: (pathName) => /^\/[A-Za-z0-9-]{1,100}(\.blur)?\.jpg$/.test(pathName),
+  });
+
+  app.get('/api/system', async (_req, reply): Promise<SystemStats | undefined> => {
+    if (!system) return reply.code(404).send({ error: 'system stats are not available' });
+    return system.current();
+  });
+
+  let display: (Heartbeat & { at: number }) | null = null;
+
+  app.post('/api/heartbeat', { bodyLimit: 1024 }, async (req, reply) => {
+    const parsed = heartbeatSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid heartbeat' });
+    display = { ...parsed.data, at: Date.now() };
+    return reply.code(204).send();
+  });
+
+  // `ok` is about data (false while offline with nothing cached); the watchdog only needs this to answer,
+  // plus `display.lastSeenSecondsAgo` to know the screen is still drawing.
+  app.get('/api/health', async () => {
+    const statuses = [sources.weather.status(), ...sources.events.map((s) => s.status()), sources.photos.status()];
+    return {
+      ok: statuses.every((s) => s.fetchedAt !== null),
+      uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+      memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+      display: display
+        ? {
+            lastSeenSecondsAgo: Math.round((Date.now() - display.at) / 1000),
+            view: display.view,
+            heapMb: display.heapMb,
+            uptimeSeconds: display.uptimeSeconds,
+          }
+        : null,
+      system: system ? await system.current() : null,
+      sources: statuses,
+    };
+  });
+
+  // In production the built display is served from here; in development Vite serves it.
+  if (existsSync(path.join(config.staticDir, 'index.html'))) {
+    await app.register(fastifyStatic, { root: config.staticDir });
+  }
+
+  return app;
+}

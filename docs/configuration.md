@@ -1,0 +1,144 @@
+# Configuration
+
+All settings live in `.env` in the project folder. Start from the template:
+
+```bash
+cp .env.example .env && chmod 600 .env
+```
+
+`.env` is gitignored and must never be committed (a pre-commit hook blocks it). Real environment variables override
+`.env`. Every setting is validated at startup. If something is wrong, the server lists every problem at once and exits
+with code 78. On a Pi, systemd doesn't restart it after that code, so the journal shows the message rather than a
+restart loop.
+
+After changing `.env`, restart the server: `systemctl --user restart kitchen-sync` on a Pi, or Ctrl-C and
+`npm run app`. The display notices the restart and reloads itself.
+
+## Required
+
+| Setting | Example | |
+|---|---|---|
+| `LATITUDE`, `LONGITUDE` | `40.68`, `-73.94` | Decimal degrees, for the weather forecast. |
+
+## Place and formats
+
+| Setting | Default | |
+|---|---|---|
+| `TIMEZONE` | `America/New_York` | IANA zone, e.g. `Europe/Berlin`. Times are shown in this zone whatever the device's clock says. |
+| `LOCATION_NAME` | *(empty)* | Shown next to the weather, e.g. `Brooklyn`. Empty hides it. |
+| `TEMPERATURE_UNIT` | `fahrenheit` | `fahrenheit` or `celsius` (`F`/`C` also work). |
+| `CLOCK_FORMAT` | `12h` | `12h` or `24h`. |
+| `WEEK_START` | `sunday` | First column of the month grid: `sunday` or `monday`. |
+| `SYSTEM_STATS` | `on` | Device stats pill: `on`, `alerts` (only when the device is hot, low on power or low on memory), or `off`. At night, `on` behaves like `alerts`. |
+
+## People
+
+Events are coloured by person: **you** (blue), **partner** (orange) and **family** (white).
+
+| Setting | Default |
+|---|---|
+| `NAME_YOU`, `NAME_PARTNER`, `NAME_FAMILY` | `You`, `Partner`, `Family` |
+
+## Calendars
+
+You can combine iCloud accounts with any number of calendar links. Until you configure one, sample events are shown.
+To check your setup, run:
+
+```bash
+npm run calendars
+```
+
+It lists every calendar and how it will be shown, or why a link fails.
+
+### iCloud (CalDAV)
+
+1. Go to [account.apple.com](https://account.apple.com) → **Sign-In and Security** → **App-Specific Passwords**, and
+   create one called "kitchen-sync". Kitchen Sync refuses anything that isn't in the app-specific format
+   (`xxxx-xxxx-xxxx-xxxx`), so your real Apple password can never end up in `.env`.
+2. Add the account to `.env`. The second person is optional:
+
+   ```ini
+   ICLOUD_YOU_USER=you@icloud.com
+   ICLOUD_YOU_APP_PASSWORD=xxxx-xxxx-xxxx-xxxx
+   ICLOUD_PARTNER_USER=
+   ICLOUD_PARTNER_APP_PASSWORD=
+   ```
+
+3. Choose how each calendar is shown, by name. Each setting takes a comma-separated, case-insensitive list:
+
+| Setting | |
+|---|---|
+| `CALENDARS_HIDE` | Calendars to leave out, e.g. `Work, Birthdays`. |
+| `CALENDARS_FAMILY` | Shared calendars to colour as family, e.g. `Family, Home`. |
+| `CALENDARS_MEALS` | A meal-plan calendar. Its events appear as a 🍽️ Breakfast/Lunch/Dinner row on the Home screen, not as events. |
+
+A calendar shared between both accounts is shown once, coloured as family. iCloud is refreshed every 5 minutes.
+
+### Calendar links (Google, school, clubs, Outlook…)
+
+Add one variable per link. The calendar's name comes from the variable name. The value is `person|link`; if you
+leave out the person, it is `family`.
+
+```ini
+CALENDAR_FEED_DAYCARE="family|https://calendar.google.com/calendar/ical/.../basic.ics"
+CALENDAR_FEED_SWIM_CLASS="webcal://example.com/swim.ics"
+CALENDAR_FEED_DINNERS="meals|https://example.com/meal-plan.ics"
+```
+
+- **Keep the double quotes.** In `.env`, an unquoted `#` starts a comment and silently cuts the link short.
+- **Google Calendar:** in the calendar's **Settings** → **Integrate calendar**, copy the **Secret address in iCal
+  format**, or the public address. A secret address is a password: keep it in `.env` only.
+- **Failures are contained:** each link is cached and refreshed separately, every 15 minutes. If one link is down,
+  the display shows "Offline" but keeps showing everything else.
+
+### Presets
+
+Presets are ready-made calendars; you don't need a link for them.
+
+| Preset | |
+|---|---|
+| `preset:marathi-festivals` | Google's public "Holidays in India" calendar, reduced to the festivals a Maharashtrian family celebrates and shown with their Marathi names (Gudi Padwa, Ganesh Chaturthi, Lakshmi Pujan, Bhaubeej…), plus Maharashtra Din. |
+
+```ini
+CALENDAR_FEED_MARATHI_FESTIVALS="preset:marathi-festivals"
+```
+
+Presets live in `server/src/calendar/presets.ts`. Presets for other traditions are very welcome.
+
+## Photos
+
+Use either source, or both. Each photo is:
+
+- resized to 1920 px;
+- stored with all metadata removed, including GPS location;
+- given a blurred copy for the glass panes;
+- cropped around its most interesting point (portrait and 4:3 photos are shown whole instead).
+
+| Setting | Default | |
+|---|---|---|
+| `PHOTOS_ALBUM_URL` | *(none)* | An iCloud **Shared Album** link with **Public Website** turned on. In Photos, open the album → People icon → Public Website. Keep the quotes. **Treat it as a secret:** anyone with the link can see the album. |
+| `PHOTOS_FOLDER` | *(none)* | A folder of JPEG, PNG, WebP or AVIF pictures, subfolders included. Fill it any way you like: Syncthing, Dropbox, a network share, a USB stick. Export iPhone HEIC photos as JPEG first. |
+| `PHOTO_INTERVAL_SECONDS` | `30` | How long each photo stays on screen. |
+
+Both sources are checked every 10 minutes. New photos are shown first, and photos removed from the album or folder
+disappear from the screen.
+
+## Screens
+
+| Setting | Default | |
+|---|---|---|
+| `VIEW_ROTATION` | `today:3, week:1, month:1, ambient:1` | Screens shown in turn, each for its minutes, in a loop counted from midnight. `today:1` on its own stops the rotation. |
+| `VIEW_WEEK_HOURS` | *(empty)* | Keep the Week screen on during these hours, e.g. `05:00-10:00`. |
+
+Between 10 PM and 5 AM, only the dimmed Home screen is shown. ← and → switch screens for 5 minutes; Esc goes back to the
+schedule.
+
+## Server
+
+| Setting | Default | |
+|---|---|---|
+| `PORT` | `8787` | |
+| `HOST` | `127.0.0.1` | Keep it local. `0.0.0.0` exposes your calendar to your whole network, and there is no login. |
+| `DATA_DIR` | `./data` | Caches and processed photos. Safe to delete: everything is rebuilt on the next sync. |
+| `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug` or `trace`. |
+| `CALDAV_URL` | `https://caldav.icloud.com/` | Any standard CalDAV server should work. |

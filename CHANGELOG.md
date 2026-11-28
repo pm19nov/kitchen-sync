@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
+
+## [0.1.0] – 2026-11-28
+
+First public release.
+
+### Display
+- "Glass" design: a full-screen photo with dark glass panes. Four screens (Home, Week, Month, Photo) rotate on a
+  configurable schedule; arrow keys switch between them for 5 minutes and Esc resumes.
+- Event emoji, greetings, birthday/festival sparkles and countdowns; a night mode that only shows the dimmed Home screen.
+- Device stats pill showing CPU, memory, SoC temperature, and Raspberry Pi under-voltage/throttling
+  (`SYSTEM_STATS=on|alerts|off`).
+- °F/°C, 12/24-hour clock, Sunday/Monday week start.
+
+### Data
+- iCloud calendars over CalDAV for two people, plus any number of iCal/webcal calendar links, with a
+  `preset:marathi-festivals` example.
+- Meal-plan calendars shown as Breakfast/Lunch/Dinner.
+- Photos from an iCloud shared album and/or a local folder: resized to 1080p, pre-blurred, cropped around faces,
+  metadata stripped.
+- Open-Meteo weather.
+
+### Reliability
+- Offline-first disk caches for every source. Stale-while-revalidate, and refreshes time out so they can't hang.
+- Self-healing: systemd units, a watchdog driven by the display's heartbeat, page self-reload guards, and setup for
+  the hardware watchdog.
+- Secret scanning in a pre-commit hook and in CI.

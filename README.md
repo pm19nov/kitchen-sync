@@ -1,0 +1,90 @@
+# Kitchen Sync
+
+**Keeps the whole household in sync, from the kitchen.** A calm, beautiful family calendar and photo frame for the TV on your wall.
+It runs on a Raspberry Pi, reads your iCloud or Google calendars and a shared photo album, and keeps going on its own: offline-first, self-healing, and no subscription.
+
+![Home screen: the time, the weather, what's next today, and the week at a glance, on dark glass over a photo](docs/screenshots/today.jpg)
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/week.jpg" alt="Week screen: seven columns of events with the daily forecast"></td>
+    <td><img src="docs/screenshots/month.jpg" alt="Month screen: the whole month as a grid"></td>
+    <td><img src="docs/screenshots/ambient.jpg" alt="Photo screen: just the picture and a small clock"></td>
+  </tr>
+</table>
+
+## Why
+
+Wall calendars like Skylight are lovely but closed and subscription-based; MagicMirror² is open but looks like a grid of separate widgets.
+Kitchen Sync is one cohesive, glanceable design, read from across a room, that a $35–60 Raspberry Pi can draw smoothly. It is built to be left alone for months.
+
+## Features
+
+- **Calendars:** iCloud (CalDAV, with app-specific passwords) for two people plus a shared "family" colour, and any number of **calendar links** (Google Calendar, school, daycare, sports clubs, Outlook: anything iCal/webcal). Recurring events, moved and cancelled occurrences, all-day and multi-day events, time zones and DST.
+- **Meal plan:** a calendar named for meals shows as a 🍽️ "Dinner" row, never as clutter.
+- **Photos:** an iCloud **shared album** (family members add photos from their phones) and/or a **local folder**. Photos are resized, stripped of GPS metadata, and cropped around faces; portrait photos are shown whole, never cut off.
+- **Four screens** that rotate on a schedule you choose: Home, Week, Month, Photo. Arrow keys switch between them: a keyboard, a cheap USB/Bluetooth remote, or (where the TV supports it) the TV remote over HDMI-CEC.
+- **Weather** from Open-Meteo (free, no API key), with live icons.
+- **Little delights:** emoji picked from event titles, a greeting by time of day, sparkles on birthdays and festivals, countdowns on quiet days. Includes a ready-made preset for Marathi festivals with Marathi names.
+- **Device health on screen:** CPU, memory, temperature and the Pi's under-voltage/throttling flags in a small pill (`SYSTEM_STATS=on|alerts|off`).
+- **Your formats:** °F or °C, 12- or 24-hour clock, weeks starting Sunday or Monday.
+
+### Built to run unattended
+
+- **Offline-first:** every source is cached to disk. With no network, or after a reboot without Wi-Fi, the screen shows the last good data and a small "Offline" badge, never a blank page.
+- **Self-healing at every layer:**
+  - systemd restarts a crashed server or browser within seconds;
+  - a watchdog restarts a *hung* server, or a frozen or blank browser, which it detects through a heartbeat from the page;
+  - the page reloads itself if errors pile up or memory grows;
+  - the Pi's hardware watchdog reboots a frozen system.
+- **Gentle on the Pi:** nothing animates forever, and photos are pre-resized and pre-blurred, so the GPU never blurs live. It idles at a few percent CPU.
+- **Private:** everything runs on your own device. Secrets live only in `.env`, which is gitignored and guarded by a pre-commit secret scanner. Photos are stored without location metadata.
+
+## Quick start (any computer)
+
+You need **Node.js 22+**.
+
+```bash
+git clone https://github.com/pm19nov/kitchen-sync.git
+cd kitchen-sync
+cp .env.example .env && chmod 600 .env   # then set LATITUDE and LONGITUDE at least
+npm run app                              # builds, starts on :8787 and opens the display
+```
+
+With no calendars configured you'll see sample events, so you can try it straight away. Add your calendars and photos next: see **[docs/configuration.md](docs/configuration.md)**.
+
+To put it on a TV, follow **[docs/raspberry-pi.md](docs/raspberry-pi.md)**: about 30 minutes from a blank SD card to a self-starting kiosk.
+
+### Handy URLs
+
+| URL | What it shows |
+|---|---|
+| `http://127.0.0.1:8787/` | The display |
+| `/?view=week` | Pin one screen (`today`, `week`, `month`, `ambient`) |
+| `/?demo=1` | Add sample events to a quiet calendar |
+| `/?at=07:40` or `/?at=2026-12-24T18:00` | Pretend it's another time or day |
+| `/api/health` | Health of every data source, the display and the device |
+
+## Documentation
+
+- [Configuration](docs/configuration.md): every setting, calendars, photos, presets
+- [Raspberry Pi setup](docs/raspberry-pi.md): hardware, install, kiosk, watchdogs, troubleshooting
+- [Architecture](docs/architecture.md): how it works, the API, self-healing, performance notes
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+## FAQ
+
+**Is this a MagicMirror² module?**
+No, on purpose. MagicMirror² is a great platform for mirrors made of independent widgets. Kitchen Sync is a single full-screen composition whose panes share one photo backdrop, timing and motion, so it doesn't fit MagicMirror's module grid.
+It also runs in a plain Chromium kiosk rather than Electron, which leaves more headroom on a Pi.
+If you'd like Kitchen Sync's data inside MagicMirror, its JSON API (`/api/events`, `/api/weather`, `/api/photos`, `/api/system`) is documented in [architecture.md](docs/architecture.md); a small MagicMirror module could read it. Contributions welcome.
+
+**Does it need a touch screen?** No. It is designed to be read from across a room. Navigation is optional: arrow keys from a keyboard or remote. TV-remote support over HDMI-CEC depends on the TV; see the Pi guide.
+
+**Google Photos?** Google restricted its Photos API for third-party apps in 2025. Use a local folder instead (Google Takeout, a synced folder, or a phone app that syncs to a network share).
+
+**Which Raspberry Pi?** A Pi 4, Pi 400 or Pi 5 with 2 GB+ of memory, driving a 1080p output. 4K output is too heavy for a Pi 4-class GPU.
+
+## License
+
+[MIT](LICENSE). Weather data by [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Inter font by Rasmus Andersson (SIL OFL).

@@ -1,0 +1,16 @@
+# Chromium in kiosk mode showing the display (systemd user service). Started from the desktop session
+# (see labwc-autostart) so it has the Wayland display; restarted within seconds if it exits or crashes.
+[Unit]
+Description=Kitchen Sync display (Chromium kiosk)
+After=kitchen-sync.service
+Wants=kitchen-sync.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=@ROOT@/deploy/kiosk.sh
+Restart=always
+RestartSec=3
+MemoryMax=2500M
+
+[Install]
+WantedBy=default.target

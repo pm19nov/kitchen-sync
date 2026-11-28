@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Launch Chromium full screen on the display, once the server answers. Run by kitchen-sync-kiosk.service.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PORT="$(sed -n 's/^PORT=\([0-9]*\).*/\1/p' "$ROOT/.env" 2>/dev/null | tail -1)"
+URL="http://127.0.0.1:${PORT:-8787}/"
+
+# Wait up to 60 s for the server, so Chromium never shows a "can't connect" page at boot.
+for _ in $(seq 1 120); do
+  curl -sf "${URL}api/health" >/dev/null && break
+  sleep 0.5
+done
+
+PROFILE="$HOME/.cache/kitchen-sync-chromium"
+# After a crash or power cut, clear Chromium's "restore pages?" state so it never shows a bubble.
+sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' \
+  "$PROFILE/Default/Preferences" 2>/dev/null || true
+
+# Raspberry Pi OS calls it chromium (Bookworm and later) or chromium-browser (older releases).
+BROWSER="$(command -v chromium || command -v chromium-browser || true)"
+[ -n "$BROWSER" ] || { echo "Chromium is not installed: sudo apt install chromium" >&2; exit 1; }
+
+exec "$BROWSER" --kiosk "$URL" \
+  --user-data-dir="$PROFILE" \
+  --ozone-platform=wayland \
+  --noerrdialogs --disable-infobars --disable-session-crashed-bubble --no-first-run \
+  --disable-features=Translate,TranslateUI --disable-pinch --overscroll-history-navigation=0 \
+  --check-for-update-interval=31536000 --password-store=basic \
+  --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding \
+  --autoplay-policy=no-user-gesture-required

@@ -1,0 +1,6 @@
+dist/
+data/
+private/
+coverage/
+package-lock.json
+*.md

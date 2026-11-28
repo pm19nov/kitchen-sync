@@ -1,0 +1,15 @@
+name: Feature request
+description: An idea for the display, a data source, or the Pi setup
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like it to do, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How might it look or work?
+      description: Kitchen Sync aims for minimal text and calm motion that a Raspberry Pi can draw smoothly.
