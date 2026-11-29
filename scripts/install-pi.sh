@@ -5,7 +5,8 @@
 #
 # What it does (safe to run again; it only updates what's needed):
 #   1. installs Node.js 22, Chromium, git and a colour-emoji font (apt, with sudo)
-#   2. downloads Ourglass into ~/ourglass (or updates it) and builds it
+#   2. downloads Ourglass (into ~/ourglass/src), builds it and switches to the new version, going back by itself if it
+#      doesn't work (deploy/activate.sh); your settings and photos stay in ~/ourglass
 #   3. turns on desktop auto-login and turns off screen blanking
 #   4. installs the services: server, full-screen browser, watchdogs (deploy/install.sh --system)
 # After a reboot the TV shows a QR code: scan it with your phone to finish setting up.
@@ -22,6 +23,7 @@ main() {
   local DIR="${OURGLASS_DIR:-$HOME/ourglass}"
   local REF="${OURGLASS_REF:-main}"
   local REPO="${OURGLASS_REPO:-https://github.com/pm19nov/ourglass.git}"
+  local SRC="$DIR/src"
   local FIRST_INSTALL=1
 
   say() { printf '\033[1m▸ %s\033[0m\n' "$*"; }
@@ -37,7 +39,8 @@ main() {
     *) fail "Needs a 64-bit OS (found $(uname -m)). Flash 'Raspberry Pi OS (64-bit)' with Raspberry Pi Imager." ;;
   esac
   case "$DIR" in *[[:space:]\|\&\\]*) fail "The install folder must not contain spaces, |, & or \\: $DIR" ;; esac
-  [ -d "$DIR/.git" ] && FIRST_INSTALL=0
+  # Installed before: a release is running (current), or the code is directly in $DIR (before releases existed).
+  { [ -L "$DIR/current" ] || [ -d "$DIR/.git" ]; } && FIRST_INSTALL=0
 
   # --- 1. System packages -----------------------------------------------------
   say "Installing system packages (Chromium, git, emoji font)"
@@ -58,26 +61,32 @@ main() {
   ok "Node.js $(node -v)"
 
   # --- 2. Download and build ---------------------------------------------------
-  if [ "$FIRST_INSTALL" = 1 ]; then
-    say "Downloading Ourglass into $DIR"
-    git clone --quiet --depth 1 --branch "$REF" "$REPO" "$DIR"
+  if [ -d "$SRC/.git" ]; then
+    say "Updating the Ourglass source in $SRC"
+    git -C "$SRC" fetch --quiet --depth 1 origin "$REF"
+    git -C "$SRC" checkout --quiet --force -B "$REF" FETCH_HEAD
   else
-    say "Updating Ourglass in $DIR"
-    git -C "$DIR" fetch --quiet --depth 1 origin "$REF"
-    # Your settings (.env) and data/ are untracked and never touched; local code edits would stop the update.
-    git -C "$DIR" checkout --quiet -B "$REF" FETCH_HEAD
+    say "Downloading Ourglass into $SRC"
+    mkdir -p "$DIR"
+    git clone --quiet --depth 1 --branch "$REF" "$REPO" "$SRC"
   fi
-  cd "$DIR"
   say "Building (takes a couple of minutes on a Pi)"
-  npm ci --no-audit --no-fund --loglevel=error
-  npm run build --silent >/dev/null
-  ok "Built $(git rev-parse --short HEAD)"
+  (cd "$SRC" && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent >/dev/null)
+  ok "Built $(git -C "$SRC" rev-parse --short HEAD)"
 
-  if [ ! -f .env ]; then
-    cp .env.example .env
+  if [ ! -f "$DIR/.env" ]; then
+    cp "$SRC/.env.example" "$DIR/.env"
     ok "Created .env (settings are filled in from your phone)"
   fi
-  chmod 600 .env
+  chmod 600 "$DIR/.env"
+
+  # The build becomes a release next to the running one; activate.sh switches over, or back if it doesn't work.
+  local archive id
+  archive="$(mktemp)"
+  id="$(cd "$SRC" && node scripts/pack-release.mjs --out "$archive" | tail -1)"
+  rm -rf "$DIR/releases/$id" && mkdir -p "$DIR/releases/$id"
+  tar -xzf "$archive" -C "$DIR/releases/$id" && rm -f "$archive"
+  "$DIR/releases/$id/deploy/activate.sh" "$DIR/releases/$id"
 
   # --- 3. Desktop: log in automatically, never blank the screen -----------------
   if [ "${OURGLASS_NO_SYSTEM:-}" != 1 ] && command -v raspi-config >/dev/null; then
@@ -89,8 +98,8 @@ main() {
   fi
 
   # --- 4. Services ----------------------------------------------------------------
-  if [ "${OURGLASS_NO_SYSTEM:-}" = 1 ]; then ./deploy/install.sh; else ./deploy/install.sh --system; fi
-  systemctl --user restart ourglass.service ourglass-watchdog.service
+  # (activate.sh already set up and restarted the services; this adds the system-wide parts.)
+  [ "${OURGLASS_NO_SYSTEM:-}" = 1 ] || "$DIR/current/deploy/install.sh" --system
 
   echo
   if [ "$FIRST_INSTALL" = 1 ]; then

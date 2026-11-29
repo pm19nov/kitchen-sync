@@ -26,13 +26,14 @@ Ourglass is a small Node server and a framework-free web page, both written in T
 | `server/src/photos/` | iCloud shared-album client, local-folder client, sync, and image processing (sharp). |
 | `server/src/setup/` | Phone setup: the session with its one-time code and temporary network listener (`setup.ts`), the settings page (`page.ts`), safe `.env` editing (`envfile.ts`), routes and the first-run server (`routes.ts`). |
 | `scripts/install-pi.sh` | The one-line Raspberry Pi installer (also the updater). CI runs it on arm64 Linux. |
+| `scripts/deploy.sh`, `scripts/pack-release.mjs` | `npm run deploy`: build here, pack a release, switch the Pi to it over SSH. |
 | `server/src/system.ts` | CPU, memory, temperature and Pi power flags, read from `/proc` and `/sys`. |
 | `server/src/watchdog.ts` | The watchdog's decision logic (pure, tested). `cli/watchdog.ts` runs it. |
 | `web/src/main.ts` | Polling, the minute clock, heartbeat and self-healing on the page. |
 | `web/src/glass.ts` | The four screens, the glass panes, keyboard navigation and the stats pill. |
 | `web/src/demo.ts` | The live demo's built-in data (`npm run build:demo`, published to GitHub Pages by `.github/workflows/pages.yml`). |
 | `web/src/fader.ts` | The photo crossfade, and whether a photo fills the screen or is shown whole. |
-| `deploy/` | systemd user units (templates), the kiosk launcher, `install.sh` and `uninstall.sh`. |
+| `deploy/` | systemd user units (templates), the kiosk launcher, `install.sh`, `uninstall.sh`, and `activate.sh` (switch to a release with a health check and automatic rollback; the decision logic is `server/src/release.ts`). |
 
 ## Data sources and caching
 

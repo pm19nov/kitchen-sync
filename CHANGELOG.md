@@ -9,6 +9,11 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - **Set up from your phone:** on first start the screen shows a QR code. The phone page has city search (location and
   time zone in one tap), formats, people, calendar links, iCloud accounts and photos. `npm run setup` reopens it.
 - **One-line Raspberry Pi installer** (`scripts/install-pi.sh`), which also updates. CI runs it on arm64 Linux.
+- **`npm run deploy`:** build on your computer and switch the Pi to it over SSH.
+- **Safe updates:** each version is installed next to the running one (`~/ourglass/releases/`, with `current` pointing at
+  the one in use) and checked after the switch: the server must stay up and the screen must reload onto it. If not, the
+  Pi goes straight back to the previous version. Settings and photos stay in `~/ourglass`. `/api/health` shows the
+  running `release`.
 - `npm run card`: prepares a Raspberry Pi OS card (Wi-Fi, login, SSH key, time zone) on computers that can't run Imager 2.
 - **Live demo** on GitHub Pages and an animated preview in the README.
 

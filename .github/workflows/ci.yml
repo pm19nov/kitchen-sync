@@ -79,14 +79,20 @@ jobs:
           # Like Raspberry Pi OS: an empty display-settings file must still get the 1080p layout.
           mkdir -p ~/.config/kanshi && : > ~/.config/kanshi/config
       - name: Fresh install
+        # No server really runs here (systemctl is stubbed), so the post-switch health check is skipped.
+        env: { OURGLASS_HEALTH_CHECK: '0' }
         run: OURGLASS_REPO="file://$GITHUB_WORKSPACE" OURGLASS_REF=installer-test OURGLASS_NO_SYSTEM=1 bash scripts/install-pi.sh
       - name: Check the result
         run: |
           set -x
-          test -f ~/ourglass/dist/node/server/src/index.js
+          test -f ~/ourglass/current/dist/node/server/src/index.js
+          test -f ~/ourglass/current/node_modules/sharp/package.json
+          test "$(readlink ~/ourglass/current)" = "releases/$(cat ~/ourglass/current/RELEASE)"
           test "$(stat -c %a ~/ourglass/.env)" = 600
-          grep -q "WorkingDirectory=$HOME/ourglass" ~/.config/systemd/user/ourglass.service
-          grep -q "ExecStart=$(command -v node) " ~/.config/systemd/user/ourglass.service
+          grep -q "^WorkingDirectory=$HOME/ourglass$" ~/.config/systemd/user/ourglass.service
+          grep -q "ExecStart=$(command -v node) .* $HOME/ourglass/current/dist/node/server/src/index.js" ~/.config/systemd/user/ourglass.service
+          grep -q "^Environment=OURGLASS_HOME=$HOME/ourglass$" ~/.config/systemd/user/ourglass-kiosk.service
+          grep -q '"setup": "node current/' ~/ourglass/package.json
           ! grep -q '@[A-Z_]*@' ~/.config/systemd/user/*.service
           grep -qE '^MemoryMax=[0-9]+M$' ~/.config/systemd/user/ourglass-kiosk.service
           grep -q 'output HDMI-A-1 enable mode 1920x1080@60.000' ~/.config/kanshi/config
@@ -95,11 +101,20 @@ jobs:
           grep -q ourglass-kiosk ~/.config/labwc/autostart
           grep -q "enable --now ourglass.service ourglass-watchdog.service" ~/stubs.log
       - name: Update (run again)
-        run: OURGLASS_REPO="file://$GITHUB_WORKSPACE" OURGLASS_REF=installer-test OURGLASS_NO_SYSTEM=1 bash scripts/install-pi.sh | tee update.log && grep -q "updated" update.log
+        env: { OURGLASS_HEALTH_CHECK: '0' }
+        run: |
+          first="$(cat ~/ourglass/current/RELEASE)"
+          sleep 1 # release ids are per second
+          OURGLASS_REPO="file://$GITHUB_WORKSPACE" OURGLASS_REF=installer-test OURGLASS_NO_SYSTEM=1 bash scripts/install-pi.sh | tee update.log
+          grep -q "updated" update.log
+          grep -q "Dependencies unchanged (reused)" update.log
+          test "$(cat ~/ourglass/current/RELEASE)" != "$first"
+          test -d ~/ourglass/releases/"$first" # the previous release is kept for a rollback
       - name: Installed server starts in phone-setup mode
         run: |
           cd ~/ourglass
-          node dist/node/server/src/index.js > server.log 2>&1 &
+          STATIC_DIR=current/dist/web node current/dist/node/server/src/index.js > server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/api/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8787/api/health | grep -q "\"release\":\"$(cat current/RELEASE)\""
           curl -sf http://127.0.0.1:8787/api/setup | grep -q '"reason":"first-run"'
           curl -sf http://127.0.0.1:8787/api/setup/qr.svg | grep -q '<svg'

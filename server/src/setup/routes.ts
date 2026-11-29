@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { quietRequests, registerHeartbeat, startedAt } from '../app.js';
+import { quietRequests, registerHeartbeat, release, startedAt } from '../app.js';
 import type { SetupManager } from './setup.js';
 
 const isLoopback = (ip: string) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
@@ -60,6 +60,7 @@ export async function buildSetupOnlyApp({
   app.get('/api/health', async () => ({
     ok: false,
     setup: setup.status().active,
+    release,
     uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
     memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
     display: display(),

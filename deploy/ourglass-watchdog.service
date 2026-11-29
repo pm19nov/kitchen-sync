@@ -6,7 +6,7 @@ StartLimitIntervalSec=0
 
 [Service]
 WorkingDirectory=@ROOT@
-ExecStart=@NODE@ --max-old-space-size=48 dist/node/server/src/cli/watchdog.js
+ExecStart=@NODE@ --max-old-space-size=48 @APP@/dist/node/server/src/cli/watchdog.js
 Restart=always
 RestartSec=5
 MemoryMax=120M

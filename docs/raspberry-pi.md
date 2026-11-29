@@ -47,7 +47,8 @@ curl -fsSL https://raw.githubusercontent.com/pm19nov/ourglass/main/scripts/insta
 
 The installer:
 - installs Node.js 22, Chromium, git and a colour-emoji font;
-- downloads Ourglass into `~/ourglass` and builds it, which takes a couple of minutes;
+- downloads Ourglass into `~/ourglass/src` and builds it, which takes a couple of minutes, then switches to it with a
+  health check (see [Updating](#updating));
 - turns on desktop auto-login and turns off screen blanking;
 - sets up the services and watchdogs (below).
 
@@ -84,8 +85,18 @@ With `--system` (the installer's default), it also:
 The installer also hides the mouse pointer (an invisible pointer theme; install with `OURGLASS_SHOW_CURSOR=1` to keep it)
 and sets the screen to **1080p** (saved in Raspberry Pi OS's display settings, so it holds across reboots). On a 4K TV, the Pi otherwise picks 4K at 30 Hz, which a Pi 4 can't animate smoothly.
 
-The project can live in any folder: the service files are filled in with its real path and Node's location.
-`./deploy/uninstall.sh` removes the services again.
+What ends up in `~/ourglass`:
+
+| | |
+|---|---|
+| `.env`, `data/` | Your settings, and the photos and caches. Updates never touch them. |
+| `releases/<id>/` | One folder per version of the code; the newest three are kept. |
+| `current` | Points at the running release. The services run `current/`, with `~/ourglass` as their working folder. |
+| `src/` | The installer's copy of the source, which it builds releases from. |
+| `package.json` | Only so that `npm run setup` (and `calendars`, `watchdog`) work from `~/ourglass`. |
+
+The install folder can be anywhere (`OURGLASS_DIR`): the service files are filled in with its real path and Node's location.
+`./deploy/uninstall.sh` (in `~/ourglass/current`) removes the services again.
 
 ### Manual install
 
@@ -125,7 +136,25 @@ systemctl --user restart ourglass           # after editing .env
 
 ### Updating
 
-Run the installer line again. The display reloads itself when the server comes back.
+Run the installer line again. Or, from a computer with a copy of the project, send it what you have there:
+
+```bash
+npm run deploy                      # to ourglass.local
+npm run deploy -- pi@kitchen.local  # another Pi ([user@]host, as for ssh; or set OURGLASS_HOST)
+```
+
+`npm run deploy` runs `npm run check`, builds on your computer (much faster than on the Pi), and copies a release
+archive over SSH (`--skip-checks` skips the checks). Uncommitted changes are included, so you can try a change on the
+real TV first; their release id ends in `-dirty`.
+
+Either way, the new version is installed **next to** the running one (`deploy/activate.sh`), so the screen keeps
+going while it installs. Then Ourglass switches over and checks the new version:
+1. the server answers within a minute and keeps running for 20 s without restarting;
+2. if the screen was on, it reloads onto the new version within 3 minutes (it notices the new server within a minute).
+
+If either fails, it switches straight back to the previous version and says why, so a bad update can't leave a blank
+screen. Dependencies are only reinstalled when `package-lock.json` changes. A Pi installed before releases existed
+(the code directly in `~/ourglass`) is moved to this layout on its first update; settings and photos stay where they are.
 
 ## Device stats and heat
 
