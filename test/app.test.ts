@@ -115,6 +115,7 @@ describe('API', () => {
       clock: '12h',
       weekStart: 0,
       systemStats: 'on',
+      night: { from: 1350, to: 390 },
     });
     await app.inject('/api/weather');
     const health = (await app.inject('/api/health')).json();

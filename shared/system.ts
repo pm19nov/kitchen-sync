@@ -2,7 +2,7 @@
  * When a system reading deserves attention. Raspberry Pi 4/400: the firmware starts soft-throttling at 80 °C
  * and hard-throttles at 85 °C; under-voltage means the power supply is too weak (crashes, SD-card damage).
  */
-import type { SystemStats, TemperatureUnit } from './types.js';
+import type { SystemStats } from './types.js';
 
 export type Level = 'ok' | 'warn' | 'alert';
 
@@ -35,7 +35,8 @@ export function systemLevels(s: SystemStats): SystemLevels {
   return { cpu, memory, temperature, power, overall };
 }
 
-/** "52°C" or "126°F", for the device temperature. */
-export function formatDeviceTemp(celsius: number, unit: TemperatureUnit): string {
-  return unit === 'F' ? `${Math.round((celsius * 9) / 5 + 32)}°F` : `${Math.round(celsius)}°C`;
+/** "52°C": the chip's temperature is always shown in °C, as chip temperatures are quoted (in °F a healthy 55 °C reads as
+ * an alarming-looking 131 °F, and it is easily mistaken for the room). */
+export function formatDeviceTemp(celsius: number): string {
+  return `${Math.round(celsius)}°C`;
 }

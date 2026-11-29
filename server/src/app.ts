@@ -74,6 +74,7 @@ export async function buildApp({ config, sources, system, setup, tv, logger = fa
     photoIntervalSeconds: config.photos.intervalSeconds,
     views: config.views,
     ...config.display,
+    night: config.night,
     serverVersion: String(startedAt),
   }));
 

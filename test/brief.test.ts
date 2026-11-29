@@ -82,3 +82,14 @@ describe('nextUp', () => {
     expect([0, 25, 60, 70].map(formatIn)).toEqual(['now', 'in 25 min', 'in 1 hr', 'in 1 hr 10 min']);
   });
 });
+
+describe('dayPhase with the TV schedule', () => {
+  const tvNight = { from: 22 * 60 + 30, to: 6 * 60 + 30 }; // TV off 22:30, on 06:30
+  const at = (h: number, m = 0) => new Date(Date.UTC(2026, 10, 29, h + 5, m)); // New York in November (UTC-5)
+  it('stays a full evening display until the TV switches off, and night until it switches on', () => {
+    expect(dayPhase(at(22, 15), NY, tvNight)).toBe('evening');
+    expect(dayPhase(at(22, 30), NY, tvNight)).toBe('night');
+    expect(dayPhase(at(6, 0), NY, tvNight)).toBe('night');
+    expect(dayPhase(at(6, 30), NY, tvNight)).toBe('morning');
+  });
+});

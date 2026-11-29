@@ -477,7 +477,7 @@ function renderStats(st: SystemStats, levels: ReturnType<typeof systemLevels>, u
   return [
     st.cpuPercent !== null ? item('CPU', `${st.cpuPercent}%`, levels.cpu) : null,
     st.memoryPercent !== null ? item('RAM', `${st.memoryPercent}%`, levels.memory) : null,
-    st.temperatureC !== null ? item('TEMP', formatDeviceTemp(st.temperatureC, unit), levels.temperature) : null,
+    st.temperatureC !== null ? item('CHIP', formatDeviceTemp(st.temperatureC), levels.temperature) : null,
     levels.power !== 'ok'
       ? h('span', { class: `g-sys-item ${lvl(levels.power)}` }, '⚡', st.power?.underVoltage ? 'Low power' : 'Throttled')
       : null,

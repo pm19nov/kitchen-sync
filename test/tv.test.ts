@@ -144,4 +144,10 @@ describe('TV settings', () => {
     expect(loadConfig({ ...base, TV_CONTROL: 'off', TV_OFF_AT: '' }).tv).toEqual({ control: false, schedule: { onAt: 390, offAt: null } });
     expect(() => loadConfig({ ...base, TV_ON_AT: '7am' })).toThrow(/TV_ON_AT/);
   });
+
+  it('makes night mode the TV-off hours, or 22:00–05:00 without TV control', () => {
+    const base = { LATITUDE: '1', LONGITUDE: '1' };
+    expect(loadConfig(base).night).toEqual({ from: 1350, to: 390 });
+    expect(loadConfig({ ...base, TV_CONTROL: 'off' }).night).toEqual({ from: 1320, to: 300 });
+  });
 });

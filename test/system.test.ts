@@ -168,8 +168,7 @@ describe('systemLevels', () => {
 });
 
 describe('formatDeviceTemp', () => {
-  it('follows the household unit', () => {
-    expect(formatDeviceTemp(52.4, 'C')).toBe('52°C');
-    expect(formatDeviceTemp(52.4, 'F')).toBe('126°F');
+  it('is always °C (how chip temperatures are quoted; 131 °F looks alarming)', () => {
+    expect(formatDeviceTemp(52.4)).toBe('52°C');
   });
 });

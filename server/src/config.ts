@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
+import { DEFAULT_NIGHT } from '../../shared/brief.js';
 import { parseClockTime, type TvSchedule } from '../../shared/tvSchedule.js';
 import { parseHoursRange, parseRotation } from '../../shared/views.js';
 import type { ClockFormat, SystemStatsMode, TemperatureUnit, ViewSchedule, WeekStart } from '../../shared/types.js';
@@ -168,6 +169,8 @@ export interface Config {
   display: { temperatureUnit: TemperatureUnit; clock: ClockFormat; weekStart: WeekStart; systemStats: SystemStatsMode };
   /** Switching the TV on and off over HDMI-CEC (Raspberry Pi; ignored where there is no CEC). */
   tv: { control: boolean; schedule: TvSchedule };
+  /** Night mode hours: from TV off to TV on when Ourglass controls the TV, else 22:00–05:00. */
+  night: { from: number; to: number };
   photos: {
     /** iCloud shared album link (secret). */
     albumUrl: string | null;
@@ -208,6 +211,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     timezone: e.TIMEZONE,
     names: { you: e.NAME_YOU, partner: e.NAME_PARTNER, family: e.NAME_FAMILY },
     tv: { control: e.TV_CONTROL === 'on', schedule: { onAt: e.TV_ON_AT, offAt: e.TV_OFF_AT } },
+    night: e.TV_CONTROL === 'on' && e.TV_OFF_AT !== null ? { from: e.TV_OFF_AT, to: e.TV_ON_AT ?? DEFAULT_NIGHT.to } : DEFAULT_NIGHT,
     display: { temperatureUnit: e.TEMPERATURE_UNIT, clock: e.CLOCK_FORMAT, weekStart: e.WEEK_START, systemStats: e.SYSTEM_STATS },
     calendar: {
       serverUrl: e.CALDAV_URL,

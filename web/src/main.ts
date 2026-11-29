@@ -86,7 +86,7 @@ function draw(): void {
   const t = now(tz);
   const all = [...(events?.data ?? []), ...(demo ? sampleEvents(t, tz) : [])];
   const agenda = buildAgenda(all, t, tz);
-  const phase = dayPhase(t, tz);
+  const phase = dayPhase(t, tz, config.night);
   stage.className = `stage phase-${phase}`;
   display.update({
     now: t,

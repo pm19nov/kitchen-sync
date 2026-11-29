@@ -8,13 +8,25 @@ import { addDays, dateKey, zonedParts } from './time.js';
 
 export type DayPhase = 'morning' | 'day' | 'evening' | 'night';
 
-/** 5–11 AM morning, 11 AM–5 PM day, 5–10 PM evening, otherwise night. */
-export function dayPhase(now: Date, timeZone: string): DayPhase {
-  const { hour } = zonedParts(now, timeZone);
+/** Night hours as minutes after midnight (household time); `from` may be after `to` (overnight). */
+export interface NightHours {
+  from: number;
+  to: number;
+}
+
+/** The default night: 10 PM to 5 AM. When Ourglass controls the TV, night is from TV off to TV on instead. */
+export const DEFAULT_NIGHT: NightHours = { from: 22 * 60, to: 5 * 60 };
+
+/** Night (dim, clock only) during `night`; otherwise 5–11 AM morning, 11 AM–5 PM day, and evening after 5 PM. */
+export function dayPhase(now: Date, timeZone: string, night: NightHours = DEFAULT_NIGHT): DayPhase {
+  const { hour, minute } = zonedParts(now, timeZone);
+  const m = hour * 60 + minute;
+  const isNight = night.from <= night.to ? m >= night.from && m < night.to : m >= night.from || m < night.to;
+  if (isNight) return 'night';
   if (hour >= 5 && hour < 11) return 'morning';
   if (hour >= 11 && hour < 17) return 'day';
-  if (hour >= 17 && hour < 22) return 'evening';
-  return 'night';
+  // Evening runs until night begins (or through to the morning if night is short).
+  return hour >= 17 || hour < 5 ? 'evening' : 'morning';
 }
 
 export function daysBetween(fromKey: string, toKey: string): number {

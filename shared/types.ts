@@ -104,6 +104,8 @@ export interface DisplayConfig {
   clock: ClockFormat;
   /** First column of the month grid: 0 = Sunday, 1 = Monday. */
   weekStart: WeekStart;
+  /** Night mode (dimmed, clock only), minutes after midnight: the TV's off hours when Ourglass controls the TV. */
+  night: { from: number; to: number };
   /** System stats pill: always, only when something needs attention (heat, low power, memory), or never. */
   systemStats: SystemStatsMode;
   /** Changes on every server start; the display reloads itself when it changes (new code or settings). */
