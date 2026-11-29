@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
+import { parseClockTime, type TvSchedule } from '../../shared/tvSchedule.js';
 import { parseHoursRange, parseRotation } from '../../shared/views.js';
 import type { ClockFormat, SystemStatsMode, TemperatureUnit, ViewSchedule, WeekStart } from '../../shared/types.js';
 import { type Feed, parseFeeds } from './calendar/feeds.js';
@@ -36,6 +37,16 @@ function choice<T extends string | number>(name: string, options: Record<string,
       }
       return value;
     });
+}
+
+/** "06:30" → minutes after midnight; empty → null (no automatic switch at that end). */
+function clock(v: string, ctx: z.RefinementCtx): number | null {
+  try {
+    return parseClockTime(v);
+  } catch (err) {
+    ctx.addIssue({ code: 'custom', message: (err as Error).message });
+    return z.NEVER;
+  }
 }
 
 /** Comma-separated names: "Work, Holidays" → ["Work", "Holidays"]. */
@@ -108,6 +119,15 @@ const schema = z
     WEEK_START: choice<WeekStart>('WEEK_START', { sunday: 0, sun: 0, monday: 1, mon: 1 }, 0),
     SYSTEM_STATS: choice<SystemStatsMode>('SYSTEM_STATS', { on: 'on', alerts: 'alerts', off: 'off' }, 'on'),
     PHOTOS_FOLDER: optionalText,
+    TV_CONTROL: choice<'on' | 'off'>('TV_CONTROL', { on: 'on', off: 'off' }, 'on'),
+    TV_ON_AT: z
+      .string()
+      .default('06:30')
+      .transform((v, ctx) => clock(v, ctx)),
+    TV_OFF_AT: z
+      .string()
+      .default('22:30')
+      .transform((v, ctx) => clock(v, ctx)),
     CALDAV_URL: z.string().url().default('https://caldav.icloud.com/'),
     PHOTO_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(3600).default(30),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
@@ -146,6 +166,8 @@ export interface Config {
   timezone: string;
   names: { you: string; partner: string; family: string };
   display: { temperatureUnit: TemperatureUnit; clock: ClockFormat; weekStart: WeekStart; systemStats: SystemStatsMode };
+  /** Switching the TV on and off over HDMI-CEC (Raspberry Pi; ignored where there is no CEC). */
+  tv: { control: boolean; schedule: TvSchedule };
   photos: {
     /** iCloud shared album link (secret). */
     albumUrl: string | null;
@@ -185,6 +207,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     locationName: e.LOCATION_NAME,
     timezone: e.TIMEZONE,
     names: { you: e.NAME_YOU, partner: e.NAME_PARTNER, family: e.NAME_FAMILY },
+    tv: { control: e.TV_CONTROL === 'on', schedule: { onAt: e.TV_ON_AT, offAt: e.TV_OFF_AT } },
     display: { temperatureUnit: e.TEMPERATURE_UNIT, clock: e.CLOCK_FORMAT, weekStart: e.WEEK_START, systemStats: e.SYSTEM_STATS },
     calendar: {
       serverUrl: e.CALDAV_URL,

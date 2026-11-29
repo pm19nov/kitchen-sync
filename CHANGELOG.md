@@ -5,6 +5,7 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 ## [Unreleased]
 
 ### Added
+- **TV on/off schedule over HDMI-CEC** (default on 06:30, off 22:30). Each switch runs once, so late viewing isn't interrupted. After a restart during the day the TV is woken again, because many TVs switch off when the HDMI signal drops. Set from the phone page or `.env`.
 - **Set up from your phone:** on first start the screen shows a QR code. The phone page has city search (location and
   time zone in one tap), formats, people, calendar links, iCloud accounts and photos. `npm run setup` reopens it.
 - **One-line Raspberry Pi installer** (`scripts/install-pi.sh`), which also updates. CI runs it on arm64 Linux.

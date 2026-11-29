@@ -86,6 +86,13 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
   </section>
 
   <section>
+    <h2>TV</h2>
+    <label>Switch the TV on and off (HDMI-CEC)</label><div class="seg" data-key="TV_CONTROL" data-options="on:Yes,off:No"></div>
+    <div class="row"><div><label for="TV_ON_AT">On at</label><input id="TV_ON_AT" type="time" data-default="06:30"></div><div><label for="TV_OFF_AT">Off at</label><input id="TV_OFF_AT" type="time" data-default="22:30"></div></div>
+    <p class="hint">After a restart during these hours the TV comes back on by itself. Needs CEC turned on in the TV's settings.</p>
+  </section>
+
+  <section>
     <h2>People</h2>
     <div class="row"><div><label for="NAME_YOU">You</label><input id="NAME_YOU" maxlength="30"></div><div><label for="NAME_PARTNER">Partner</label><input id="NAME_PARTNER" maxlength="30"></div></div>
     <label for="NAME_FAMILY">Everyone</label><input id="NAME_FAMILY" maxlength="30">
@@ -147,7 +154,7 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
       if (S.secretsSet.includes(key)) el.placeholder = 'Saved. Leave empty to keep it.';
       el.addEventListener('input', () => { if (el.value.trim()) set(key, el.value); else delete changes[key]; });
     } else {
-      el.value = S.values[key] ?? '';
+      el.value = S.values[key] ?? el.dataset.default ?? '';
       el.addEventListener('input', () => set(key, el.value));
     }
   }

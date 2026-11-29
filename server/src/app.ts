@@ -26,6 +26,8 @@ export interface AppOptions {
   system?: Pick<SystemMonitor, 'current'>;
   /** Phone setup (QR code on the screen). */
   setup?: SetupManager;
+  /** TV control status for /api/health (null when switched off). */
+  tv?: () => unknown;
   logger?: boolean | { level: string };
 }
 
@@ -39,7 +41,7 @@ const heartbeatSchema = z.object({
 });
 type Heartbeat = z.infer<typeof heartbeatSchema>;
 
-export async function buildApp({ config, sources, system, setup, logger = false }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ config, sources, system, setup, tv, logger = false }: AppOptions): Promise<FastifyInstance> {
   // Routine polling (the display asks every few seconds) isn't logged: on a Pi that would be ~30k journal lines a
   // day. Errors and warnings still are.
   const app = Fastify({ logger, logController: quietRequests() });
@@ -132,6 +134,7 @@ export async function buildApp({ config, sources, system, setup, logger = false 
       memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
       display: display(),
       system: system ? await system.current() : null,
+      tv: tv ? tv() : null,
       sources: statuses,
     };
   });

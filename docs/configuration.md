@@ -38,6 +38,21 @@ saved passwords or links back.
 | `WEEK_START` | `sunday` | First column of the month grid: `sunday` or `monday`. |
 | `SYSTEM_STATS` | `on` | Device stats pill: `on`, `alerts` (only when the device is hot, low on power or low on memory), or `off`. At night, `on` behaves like `alerts`. |
 
+## TV (Raspberry Pi, HDMI-CEC)
+
+Turn **CEC** on in the TV's settings (Hisense: "CEC Function"; Samsung: Anynet+; LG: SimpLink; Sony: Bravia Sync).
+
+| Setting | Default | |
+|---|---|---|
+| `TV_CONTROL` | `on` | `off` leaves the TV alone. Without CEC (a Mac, or CEC off on the TV) it does nothing anyway. |
+| `TV_ON_AT` | `06:30` | Switch the TV on (24-hour time). Empty: never switch on automatically. |
+| `TV_OFF_AT` | `22:30` | Put the TV in standby. Empty: never switch off automatically. |
+
+Each switch happens **once** at its time (up to 5 minutes late if the Pi was restarting): if someone turns the TV on to
+watch something at night, it isn't switched off again. Many TVs turn themselves off when the HDMI signal disappears
+during a restart, so after a restart **during the "on" hours** Ourglass wakes the TV and switches it to its input. A
+restart at night (the 3:30 AM refresh) leaves it dark.
+
 ## People
 
 Events are coloured by person: **you** (blue), **partner** (orange) and **family** (white).

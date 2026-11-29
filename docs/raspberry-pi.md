@@ -141,6 +141,13 @@ or `off` to hide it.
 Expected on a Pi 4/400 at 1080p: a near-idle screen between photo changes, a brief spike during each 1.6 s
 crossfade, and 45–60 °C in a normal room. The same numbers are at `/api/system`.
 
+## TV on/off schedule (HDMI-CEC)
+
+With CEC turned on in the TV's settings, Ourglass switches the TV **on at 6:30 AM and off at 10:30 PM**. The times
+are adjustable from the phone page or `.env` (`TV_ON_AT`, `TV_OFF_AT`). After a restart during the day it wakes the TV
+again. `curl -s localhost:8787/api/health` shows `tv` (the port found, e.g. `3.0.0.0` for HDMI 3, and the last action).
+To test by hand: `cec-ctl -d /dev/cec0 --to 0 --standby`, then `--image-view-on`.
+
 ## TV remote (HDMI-CEC)
 
 The display responds to ← → (switch screens) and Esc (back to the schedule). Any USB or Bluetooth remote that acts as

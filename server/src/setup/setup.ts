@@ -49,6 +49,9 @@ export const EDITABLE = [
   'CALENDARS_FAMILY',
   'CALENDARS_MEALS',
   'VIEW_ROTATION',
+  'TV_CONTROL',
+  'TV_ON_AT',
+  'TV_OFF_AT',
 ] as const;
 /** Never sent to the phone; the page only learns whether they are set. */
 export const SECRET = new Set(['PHOTOS_ALBUM_URL', 'ICLOUD_YOU_APP_PASSWORD', 'ICLOUD_PARTNER_APP_PASSWORD']);

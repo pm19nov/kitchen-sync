@@ -15,6 +15,8 @@ import { processPhoto } from './photos/process.js';
 import { buildSetupOnlyApp } from './setup/routes.js';
 import { DEFAULT_SETUP_PORT, SetupManager } from './setup/setup.js';
 import { SystemMonitor } from './system.js';
+import { CecController } from './tv/cec.js';
+import { TvManager } from './tv/tv.js';
 import { fetchWeather, weatherSchema } from './weather.js';
 
 loadEnv();
@@ -181,13 +183,24 @@ const system = new SystemMonitor().start();
 // `npm run setup` (or POST /api/setup/start from this device) opens the phone settings page again.
 const setup = new SetupManager({ envFile: ENV_FILE, port: SETUP_PORT, onSaved: restartAfterSetup, log: (m) => app.log.info(m) });
 
-const app = await buildApp({ config, logger: { level: config.logLevel }, sources, system, setup });
+const app = await buildApp({ config, logger: { level: config.logLevel }, sources, system, setup, tv: () => tv?.status() ?? null });
+
+// TV on/off over HDMI-CEC: wakes the TV after a reboot (during the "on" hours) and follows the schedule.
+const tv = config.tv.control
+  ? new TvManager({
+      cec: new CecController(),
+      schedule: config.tv.schedule,
+      timezone: config.timezone,
+      log: (m) => app.log.info(m),
+    }).start()
+  : null;
 
 // Graceful shutdown so systemd restarts are clean.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     app.log.info(`${signal} received, shutting down`);
     system.stop();
+    tv?.stop();
     void setup.stop();
     // Never hang on shutdown: systemd would wait 90 s before killing us.
     setTimeout(() => process.exit(1), 5_000).unref();
