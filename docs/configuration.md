@@ -150,3 +150,5 @@ schedule.
 | `SETUP_PORT` | `8788` | The phone setup page's port. Open on your network only while setup is active. |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug` or `trace`. |
 | `CALDAV_URL` | `https://caldav.icloud.com/` | Any standard CalDAV server should work. |
+| `STATIC_DIR` | `./dist/web` | Where the built display is served from. |
+| `WATCHDOG_SERVER_UNIT`, `WATCHDOG_KIOSK_UNIT` | `ourglass.service`, `ourglass-kiosk.service` | The systemd units the watchdog restarts. |

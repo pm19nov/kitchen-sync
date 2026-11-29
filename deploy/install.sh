@@ -30,6 +30,9 @@ systemctl --user enable --now ourglass.service ourglass-watchdog.service
 
 # The kiosk needs the desktop session (Wayland), so the session starts it (labwc autostart), not boot.
 AUTOSTART="$HOME/.config/labwc/autostart"
+# labwc runs the user's autostart *instead of* the system one, so start from a copy of it: the desktop's own
+# start-up (display settings, panel) keeps running, with the kiosk added at the end.
+if [ ! -f "$AUTOSTART" ] && [ -f /etc/xdg/labwc/autostart ]; then cp /etc/xdg/labwc/autostart "$AUTOSTART"; fi
 grep -q ourglass-kiosk "$AUTOSTART" 2>/dev/null || cat deploy/labwc-autostart >> "$AUTOSTART"
 # Keep user services running without anyone logged in on a terminal.
 loginctl enable-linger "$USER"

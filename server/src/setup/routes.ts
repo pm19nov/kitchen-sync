@@ -12,9 +12,15 @@ import type { SetupManager } from './setup.js';
 const isLoopback = (ip: string) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 
 export function registerSetupRoutes(app: FastifyInstance, setup: SetupManager): void {
-  app.get('/api/setup', async () => setup.status());
+  // The code (in the URL and the QR image) only goes to this device, where the TV shows it: with HOST=0.0.0.0 the
+  // rest of the network would otherwise read it here instead of from the screen.
+  app.get('/api/setup', async (req) => {
+    const status = setup.status();
+    return isLoopback(req.ip) ? status : { ...status, url: null };
+  });
 
-  app.get('/api/setup/qr.svg', async (_req, reply) => {
+  app.get('/api/setup/qr.svg', async (req, reply) => {
+    if (!isLoopback(req.ip)) return reply.code(403).send({ error: 'only shown on the screen itself' });
     const svg = await setup.qrSvg();
     if (!svg) return reply.code(404).send({ error: 'setup is not active' });
     return reply.type('image/svg+xml').header('cache-control', 'no-store').send(svg);
@@ -23,7 +29,12 @@ export function registerSetupRoutes(app: FastifyInstance, setup: SetupManager): 
   // Only from this device itself (the `npm run setup` command), even if HOST exposes the server to the network.
   app.post('/api/setup/start', async (req, reply) => {
     if (!isLoopback(req.ip)) return reply.code(403).send({ error: 'only from this device' });
-    return setup.start('requested');
+    try {
+      return await setup.start('requested');
+    } catch (err) {
+      // Usually the setup port is taken by another program.
+      return reply.code(500).send({ error: `could not open the setup page: ${err instanceof Error ? err.message : err}` });
+    }
   });
 }
 

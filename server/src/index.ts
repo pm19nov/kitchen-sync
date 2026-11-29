@@ -36,7 +36,18 @@ async function firstRun(): Promise<never> {
   const app = await buildSetupOnlyApp({ staticDir: path.resolve(process.env.STATIC_DIR ?? './dist/web'), setup });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void setup.stop().finally(() => process.exit(0)));
   await app.listen({ port: Number(process.env.PORT) || 8787, host: process.env.HOST || '127.0.0.1' });
-  await setup.start('first-run');
+  // If the setup port is taken, say so and keep trying (the screen stays up; crashing would just loop).
+  for (;;) {
+    try {
+      await setup.start('first-run');
+      break;
+    } catch (err) {
+      console.error(
+        `could not open the phone setup page on port ${SETUP_PORT} (${(err as Error).message}); set SETUP_PORT in .env. Retrying in 30 s.`,
+      );
+      await new Promise((r) => setTimeout(r, 30_000));
+    }
+  }
   console.log('Ourglass is not set up yet: scan the QR code on the screen with your phone (same Wi-Fi).');
   return new Promise<never>(() => {}); // runs until setup saves and restarts the process
 }

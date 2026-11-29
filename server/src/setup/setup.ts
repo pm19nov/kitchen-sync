@@ -138,6 +138,8 @@ export class SetupManager {
   private url: string | null = null;
   private server: FastifyInstance | null = null;
   private expiresAt = Number.POSITIVE_INFINITY;
+  /** A save is being written: a second one (a double tap) waits its turn instead of racing it. */
+  private saving = false;
   private readonly port: number;
   private readonly now: () => number;
 
@@ -214,14 +216,19 @@ export class SetupManager {
 
     app.post('/setup', async (req, reply) => {
       const t = (req.query as { t?: unknown }).t;
-      if (!authorised(t)) return reply.code(404).send({ error: 'Not found' });
+      if (!authorised(t) || this.saving) return reply.code(404).send({ error: 'Not found' });
       const parsed = saveSchema.safeParse(req.body);
       if (!parsed.success)
         return reply.code(400).send({ problems: ['The form sent something unexpected. Reload the page and try again.'] });
-      const current = await readEnvFile(this.opts.envFile);
-      const result = applyChanges(current, parsed.data.changes);
-      if ('problems' in result) return reply.code(400).send({ problems: result.problems });
-      await writeEnvFile(this.opts.envFile, result.text);
+      this.saving = true;
+      try {
+        const current = await readEnvFile(this.opts.envFile);
+        const result = applyChanges(current, parsed.data.changes);
+        if ('problems' in result) return reply.code(400).send({ problems: result.problems });
+        await writeEnvFile(this.opts.envFile, result.text);
+      } finally {
+        this.saving = false;
+      }
       this.opts.log?.('setup: settings saved, restarting');
       // Close the session first: the code can't be used twice.
       this.token = null;

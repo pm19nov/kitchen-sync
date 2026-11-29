@@ -11,6 +11,13 @@ for _ in $(seq 1 120); do
   sleep 0.5
 done
 
+# Output 1080p: the display is designed for 1920x1080, and 4K output is too heavy for a Pi 4-class GPU (a 4K TV
+# upscales 1080p cleanly). Best effort; set OURGLASS_KEEP_RESOLUTION=1 in the service to leave the mode alone.
+if [ "${OURGLASS_KEEP_RESOLUTION:-}" != 1 ] && command -v wlr-randr >/dev/null; then
+  OUTPUT="$(wlr-randr 2>/dev/null | awk '/^[A-Za-z]/ {print $1; exit}')"
+  [ -n "$OUTPUT" ] && wlr-randr --output "$OUTPUT" --mode 1920x1080 >/dev/null 2>&1 || true
+fi
+
 PROFILE="$HOME/.cache/ourglass-chromium"
 # After a crash or power cut, clear Chromium's "restore pages?" state so it never shows a bubble.
 sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' \

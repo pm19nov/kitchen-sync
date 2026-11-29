@@ -9,7 +9,7 @@ loadEnv();
 const port = Number(process.env.PORT) || 8787;
 try {
   const res = await fetch(`http://127.0.0.1:${port}/api/setup/start`, { method: 'POST', signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`the server answered ${res.status}`);
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `the server answered ${res.status}`);
   const status = (await res.json()) as { url: string | null };
   console.log('✓ Setup is open: scan the QR code on the screen with your phone (same Wi-Fi).');
   if (status.url) console.log(`  Or open this on your phone: ${status.url}`);

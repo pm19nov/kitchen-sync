@@ -139,6 +139,7 @@ Turning those CEC presses into key presses for the page is a planned feature; co
 
 | Symptom | Check |
 |---|---|
+| Picture is blurry, or the Pi is slow on a 4K TV | The kiosk asks for 1920×1080 at start-up (`wlr-randr`). Check with `wlr-randr`; set 1080p in Screen Configuration if your TV ignores it. |
 | Black screen after boot | `systemctl --user status ourglass-kiosk`. Make sure automatic desktop login is on (step 1). |
 | QR code doesn't open on the phone | The phone must be on the same Wi-Fi as the Pi (not a guest network). Some routers block devices from seeing each other ("AP isolation"); turn that off, or edit `.env` over SSH. |
 | "Invalid configuration" in the journal | `journalctl --user -u ourglass -n 30` shows exactly which setting to fix. |

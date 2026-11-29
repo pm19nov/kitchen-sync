@@ -179,6 +179,10 @@ describe('setup routes on the local server', () => {
       expect(started.json()).toMatchObject({ active: true, reason: 'requested' });
       const qr = await app.inject('/api/setup/qr.svg');
       expect(qr.headers['content-type']).toContain('image/svg+xml');
+      // Never hand the one-time code to another device, even if HOST exposes the server.
+      expect((await app.inject({ url: '/api/setup', remoteAddress: '192.168.1.9' })).json()).toMatchObject({ active: true, url: null });
+      expect((await app.inject({ url: '/api/setup/qr.svg', remoteAddress: '192.168.1.9' })).statusCode).toBe(403);
+      expect((await app.inject('/api/setup')).json().url).toMatch(/\/setup\?t=/);
       // First run: health answers (the watchdog needs it), data endpoints explain what to do.
       expect((await app.inject('/api/health')).json()).toMatchObject({ ok: false, setup: true, display: null });
       expect((await app.inject('/api/events')).statusCode).toBe(503);
@@ -186,6 +190,48 @@ describe('setup routes on the local server', () => {
       await setup.stop();
       await app.close();
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('setup robustness', () => {
+  it('a double-tap saves once; the second request is refused', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'ourglass-race-'));
+    const envFile = path.join(dir, '.env');
+    await writeFile(envFile, ENV);
+    let saved = 0;
+    const setup = new SetupManager({ envFile, port: 0, onSaved: () => saved++ });
+    try {
+      const { url } = await setup.start('first-run', '127.0.0.1');
+      const local = url!.replace(/^http:\/\/[^:/]+/, 'http://127.0.0.1');
+      const body = JSON.stringify({ changes: { LATITUDE: '40.68', LONGITUDE: '-73.94' } });
+      const send = () => fetch(local, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+      const statuses = (await Promise.all([send(), send()])).map((r) => r.status).sort();
+      expect(statuses).toEqual([200, 404]);
+      await new Promise((r) => setTimeout(r, 400));
+      expect(saved).toBe(1);
+    } finally {
+      await setup.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('explains a taken setup port instead of failing vaguely', async () => {
+    const { buildSetupOnlyApp } = await import('../server/src/setup/routes.js');
+    const net = await import('node:net');
+    const blocker = net.createServer().listen(0, '0.0.0.0');
+    await new Promise((r) => blocker.once('listening', r));
+    const port = (blocker.address() as { port: number }).port;
+    const setup = new SetupManager({ envFile: '/nonexistent/.env', port, onSaved: () => {} });
+    const app = await buildSetupOnlyApp({ staticDir: '/nonexistent', setup });
+    try {
+      const res = await app.inject({ method: 'POST', url: '/api/setup/start', remoteAddress: '127.0.0.1' });
+      expect(res.statusCode).toBe(500);
+      expect(res.json().error).toMatch(/could not open the setup page: .*EADDRINUSE/);
+      expect(setup.status().active).toBe(false);
+    } finally {
+      await app.close();
+      blocker.close();
     }
   });
 });

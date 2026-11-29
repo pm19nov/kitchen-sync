@@ -77,8 +77,9 @@ else
   say "Starting server on $URL"
   # Exit code 75 = settings were saved from the phone: start again with them (systemd does the same on the Pi).
   ( while true; do
-      node dist/node/server/src/index.js
-      code=$?
+      # (`|| code=$?`: under set -e a bare non-zero exit would end this loop before it could restart.)
+      code=0
+      node dist/node/server/src/index.js || code=$?
       [ "$code" -eq 75 ] || exit "$code"
       printf '\033[1m▸ %s\033[0m\n' "Restarting with the new settings"
     done ) &
