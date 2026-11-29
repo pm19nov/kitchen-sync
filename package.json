@@ -41,6 +41,7 @@
     "calendars": "tsx server/src/cli/calendars.ts",
     "setup": "node dist/node/server/src/cli/setup.js",
     "card": "node scripts/prepare-card.mjs",
+    "deploy": "./scripts/deploy.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:secrets": "node scripts/check-secrets.mjs",

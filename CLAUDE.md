@@ -31,5 +31,6 @@ If a `CLAUDE.local.md` exists, it holds the local household's own setup (gitigno
 - **Screenshot at TV size:** headless Chrome with
   `--window-size=1920,1080 --virtual-time-budget=15000 --screenshot=… http://127.0.0.1:8787/`.
   Add `?view=week|month|ambient`, `&demo=1` (sample events), or `&at=07:40` / `&at=2026-11-26T10:15` (fake time).
-- **Pi deploy:** `deploy/install.sh [--system]` (see `docs/raspberry-pi.md`).
+- **Pi deploy:** `npm run deploy [-- user@host]` builds here and switches the Pi to it (`deploy/activate.sh`: release
+  folders, health check, automatic rollback); first install with `scripts/install-pi.sh` (see `docs/raspberry-pi.md`).
 - **Watchdog dry run:** `npm run watchdog -- --dry-run`.

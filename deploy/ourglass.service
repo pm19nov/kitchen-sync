@@ -1,4 +1,5 @@
-# The Ourglass server (systemd user service). A template: deploy/install.sh fills in @ROOT@ and @NODE@.
+# The Ourglass server (systemd user service). A template: deploy/install.sh fills in @ROOT@ (settings and data),
+# @APP@ (the code: ROOT/current on a Pi with releases) and @NODE@.
 [Unit]
 Description=Ourglass server
 After=network-online.target
@@ -9,7 +10,9 @@ StartLimitIntervalSec=0
 [Service]
 WorkingDirectory=@ROOT@
 # Cap the JS heap; the server normally uses ~100 MB.
-ExecStart=@NODE@ --max-old-space-size=256 dist/node/server/src/index.js
+ExecStart=@NODE@ --max-old-space-size=256 @APP@/dist/node/server/src/index.js
+# The display is part of the code, not the settings folder.
+Environment=STATIC_DIR=@APP@/dist/web
 Restart=always
 RestartSec=2
 # Exit code 78 means a mistake in .env: restarting won't fix it (the journal says what to change).

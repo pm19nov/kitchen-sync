@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Launch Chromium full screen on the display, once the server answers. Run by ourglass-kiosk.service.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# The settings folder (where .env is): given by the service, else the checkout this script is in.
+ROOT="${OURGLASS_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 PORT="$(sed -n 's/^PORT=\([0-9]*\).*/\1/p' "$ROOT/.env" 2>/dev/null | tail -1)"
 URL="http://127.0.0.1:${PORT:-8787}/"
 

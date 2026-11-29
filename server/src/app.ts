@@ -8,6 +8,7 @@ import { type CachedSource, SourceUnavailableError } from './cache.js';
 import { mergeEvents } from './calendar/household.js';
 import type { Config } from './config.js';
 import type { StoredPhoto } from './photos/library.js';
+import { currentRelease } from './release.js';
 import { registerSetupRoutes } from './setup/routes.js';
 import type { SetupManager } from './setup/setup.js';
 import type { SystemMonitor } from './system.js';
@@ -32,6 +33,8 @@ export interface AppOptions {
 }
 
 export const startedAt = Date.now();
+/** Which release is running (null in a plain checkout); deploy/activate.sh checks it after switching. */
+export const release = currentRelease();
 
 /** What the display reports every 30 s, proving it is alive and drawing (the watchdog restarts it if this stops). */
 const heartbeatSchema = z.object({
@@ -131,6 +134,7 @@ export async function buildApp({ config, sources, system, setup, tv, logger = fa
     const statuses = [sources.weather.status(), ...sources.events.map((s) => s.status()), sources.photos.status()];
     return {
       ok: statuses.every((s) => s.fetchedAt !== null),
+      release,
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
       memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
       display: display(),

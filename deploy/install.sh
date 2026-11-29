@@ -1,23 +1,34 @@
 #!/usr/bin/env bash
-# Install Ourglass on a Raspberry Pi (Raspberry Pi OS Bookworm or later, desktop with auto-login).
-# Run from the project folder (anywhere, e.g. ~/ourglass) after `npm ci && npm run build` and creating .env.
+# Install Ourglass's services on a Raspberry Pi (Raspberry Pi OS Bookworm or later, desktop with auto-login).
+# Usually run for you, by scripts/install-pi.sh and deploy/activate.sh. By hand, from a checkout after
+# `npm ci && npm run build` and creating .env:
 #
 #   ./deploy/install.sh            user services (server, kiosk, watchdog) + desktop autostart
 #   ./deploy/install.sh --system   also (needs sudo): emoji font, hardware watchdog, logs in RAM
 #   ./deploy/uninstall.sh          removes the services again
+#
+# From a release (~/ourglass/releases/<id>/deploy/install.sh) the services run ~/ourglass/current with the settings and
+# data in ~/ourglass; from a plain checkout they run the checkout itself.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ROOT="$(pwd)"
+HERE="$(pwd -P)"
 NODE="$(command -v node || true)"
+if [ -f RELEASE ] && [ "$(basename "$(dirname "$HERE")")" = releases ]; then
+  ROOT="$(cd ../.. && pwd -P)" # settings and data
+  APP="$ROOT/current"          # the code, switched by deploy/activate.sh
+else
+  ROOT="$HERE"
+  APP="$HERE"
+fi
 
 [ -n "$NODE" ] || { echo "Node.js 22+ is not installed (see docs/raspberry-pi.md)." >&2; exit 1; }
 [ "$("$NODE" -p 'process.versions.node.split(".")[0]')" -ge 22 ] || { echo "Node.js 22+ required, found $("$NODE" -v)." >&2; exit 1; }
-[ -f dist/node/server/src/index.js ] || { echo "Build first: npm ci && npm run build" >&2; exit 1; }
-[ -f .env ] || { echo "Create .env first: cp .env.example .env, then edit it." >&2; exit 1; }
+[ -f "$APP/dist/node/server/src/index.js" ] || { echo "Build first: npm ci && npm run build" >&2; exit 1; }
+[ -f "$ROOT/.env" ] || { echo "Create .env first: cp .env.example .env, then edit it." >&2; exit 1; }
 case "$ROOT$NODE" in *[[:space:]\|\&\\]*) echo "The project and Node paths must not contain spaces, |, & or \\: $ROOT" >&2; exit 1 ;; esac
 
 # .env holds app-specific passwords and the private album link: readable by you only.
-chmod 600 .env
+chmod 600 "$ROOT/.env"
 
 # The browser's memory ceiling, scaled to this Pi: 55% of RAM, at most 2500 MB (~1000 MB on a 2 GB Pi 4).
 TOTAL_MB="$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)"
@@ -27,8 +38,8 @@ KIOSK_MB=$((TOTAL_MB * 55 / 100))
 UNIT_DIR="$HOME/.config/systemd/user"
 mkdir -p "$UNIT_DIR" "$HOME/.config/labwc"
 for unit in ourglass.service ourglass-kiosk.service ourglass-watchdog.service; do
-  # The unit files are templates: fill in where the project and Node actually are.
-  sed -e "s|@ROOT@|$ROOT|g" -e "s|@NODE@|$NODE|g" -e "s|@KIOSK_MEMORY@|${KIOSK_MB}M|g" "deploy/$unit" > "$UNIT_DIR/$unit"
+  # The unit files are templates: fill in where the settings, the code and Node actually are.
+  sed -e "s|@ROOT@|$ROOT|g" -e "s|@APP@|$APP|g" -e "s|@NODE@|$NODE|g" -e "s|@KIOSK_MEMORY@|${KIOSK_MB}M|g" "deploy/$unit" > "$UNIT_DIR/$unit"
 done
 systemctl --user daemon-reload
 systemctl --user enable --now ourglass.service ourglass-watchdog.service
