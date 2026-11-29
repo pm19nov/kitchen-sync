@@ -76,6 +76,8 @@ jobs:
           done
           echo "$HOME/stubs" >> "$GITHUB_PATH"
           git branch -f installer-test HEAD
+          # Like Raspberry Pi OS: an empty display-settings file must still get the 1080p layout.
+          mkdir -p ~/.config/kanshi && : > ~/.config/kanshi/config
       - name: Fresh install
         run: OURGLASS_REPO="file://$GITHUB_WORKSPACE" OURGLASS_REF=installer-test OURGLASS_NO_SYSTEM=1 bash scripts/install-pi.sh
       - name: Check the result
@@ -87,6 +89,7 @@ jobs:
           grep -q "ExecStart=$(command -v node) " ~/.config/systemd/user/ourglass.service
           ! grep -q '@[A-Z_]*@' ~/.config/systemd/user/*.service
           grep -qE '^MemoryMax=[0-9]+M$' ~/.config/systemd/user/ourglass-kiosk.service
+          grep -q 'output HDMI-A-1 enable mode 1920x1080@60.000' ~/.config/kanshi/config
           grep -q ourglass-kiosk ~/.config/labwc/autostart
           grep -q "enable --now ourglass.service ourglass-watchdog.service" ~/stubs.log
       - name: Update (run again)

@@ -44,7 +44,8 @@ grep -q ourglass-kiosk "$AUTOSTART" 2>/dev/null || cat deploy/labwc-autostart >>
 # Saved where Raspberry Pi OS's own Screen Configuration keeps it (kanshi), so it holds across reboots; an existing
 # layout is left alone, and OURGLASS_KEEP_RESOLUTION=1 skips this.
 KANSHI="$HOME/.config/kanshi/config"
-if [ "${OURGLASS_KEEP_RESOLUTION:-}" != 1 ] && [ ! -f "$KANSHI" ]; then
+# (Raspberry Pi OS ships an empty file: "no layout yet" means no `profile` in it, not a missing file.)
+if [ "${OURGLASS_KEEP_RESOLUTION:-}" != 1 ] && ! grep -qs '^[[:space:]]*profile' "$KANSHI"; then
   mkdir -p "$(dirname "$KANSHI")"
   cat >"$KANSHI" <<'EOF'
 # Written by Ourglass (deploy/install.sh): 1080p on whichever HDMI port the TV uses. Change it in Screen Configuration.
