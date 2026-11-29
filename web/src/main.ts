@@ -20,6 +20,7 @@ import { dateKey, zonedParts, zonedToInstant } from '../../shared/time.js';
 import { setClockFormat } from '../../shared/format.js';
 import type { CalendarEvent, DisplayConfig, Photo, Sourced, SystemStats, Weather } from '../../shared/types.js';
 import { getJson } from './api.js';
+import { DEMO } from './demo.js';
 import { createDisplay } from './glass.js';
 
 export interface Ctx {
@@ -147,6 +148,7 @@ const loadedAt = Date.now();
 
 /** "Alive and drawing": sent every 30 s, but only while renders are succeeding (one runs every minute). */
 async function heartbeat(): Promise<void> {
+  if (DEMO) return; // no server, no watchdog
   if (Date.now() - lastRenderOk > 2 * MINUTE) return;
   const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
   const heapMb = memory ? Math.round(memory.usedJSHeapSize / 1024 / 1024) : null;
@@ -187,7 +189,7 @@ function onPageError(): void {
  */
 let reloading = false;
 async function safeReload(reason: string): Promise<void> {
-  if (reloading) return;
+  if (reloading || DEMO) return;
   try {
     const res = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
     if (!res.ok) return;
@@ -210,6 +212,23 @@ function fitStage(): void {
 
 window.addEventListener('resize', fitStage);
 fitStage();
+
+if (DEMO) setUpDemo();
+
+/** The public demo: a visible pointer, tap the left or right half to switch screens (phones have no arrow keys). */
+function setUpDemo(): void {
+  document.body.classList.add('demo');
+  if (params.get('clean') === '1') return; // for recordings: no badge
+  stage.addEventListener('click', (e) => {
+    const key = e.clientX < window.innerWidth / 2 ? 'ArrowLeft' : 'ArrowRight';
+    window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+  });
+  const badge = document.createElement('a');
+  badge.className = 'demo-badge';
+  badge.href = 'https://github.com/pm19nov/ourglass';
+  badge.textContent = 'Ourglass live demo · ← → or tap to switch screens · GitHub ↗';
+  document.body.append(badge);
+}
 
 let statsStarted = false;
 poll<DisplayConfig>('config', '/api/config', MINUTE, (c) => {

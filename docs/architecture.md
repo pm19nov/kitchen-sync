@@ -28,6 +28,7 @@ Ourglass is a small Node server and a framework-free web page, both written in T
 | `server/src/watchdog.ts` | The watchdog's decision logic (pure, tested). `cli/watchdog.ts` runs it. |
 | `web/src/main.ts` | Polling, the minute clock, heartbeat and self-healing on the page. |
 | `web/src/glass.ts` | The four screens, the glass panes, keyboard navigation and the stats pill. |
+| `web/src/demo.ts` | The live demo's built-in data (`npm run build:demo`, published to GitHub Pages by `.github/workflows/pages.yml`). |
 | `web/src/fader.ts` | The photo crossfade, and whether a photo fills the screen or is shown whole. |
 | `deploy/` | systemd user units (templates), the kiosk launcher, `install.sh` and `uninstall.sh`. |
 

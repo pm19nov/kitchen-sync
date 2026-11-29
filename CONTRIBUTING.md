@@ -11,6 +11,8 @@ cp .env.example .env && chmod 600 .env   # LATITUDE / LONGITUDE are enough; samp
 npm run dev                 # server on :8787 + live-reloading display on http://localhost:5173
 ```
 
+The live demo (GitHub Pages) is the same display with built-in data: `npm run build:demo` builds it into `dist/demo`.
+
 Useful URLs while developing: `?demo=1` (sample events), `?at=07:40` or `?at=2026-12-24T18:00` (any time or day),
 `?view=week` (pin a screen).
 

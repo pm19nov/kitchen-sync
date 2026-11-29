@@ -3,13 +3,22 @@
 **Your family's time, on glass.** A calm, beautiful family calendar and photo frame for the TV you already own.
 It runs on a Raspberry Pi, reads your iCloud or Google calendars and a shared photo album, and keeps going on its own: offline-first, self-healing, and no subscription.
 
-![Home screen: the time, the weather, what's next today, and the week at a glance, on dark glass over a photo](docs/screenshots/today.jpg)
+[![CI](https://github.com/pm19nov/ourglass/actions/workflows/ci.yml/badge.svg)](https://github.com/pm19nov/ourglass/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/live%20demo-open-8a5cf6.svg)](https://pm19nov.github.io/ourglass/)
+
+**▶ [Try the live demo](https://pm19nov.github.io/ourglass/)** in your browser. Use ← → or tap to switch screens.
+
+<img src="docs/media/ourglass.webp" alt="Ourglass cycling through its four screens: Home with a birthday greeting, Week, Month, and a portrait photo shown whole" width="100%">
 
 <table>
   <tr>
+    <td><img src="docs/screenshots/today.jpg" alt="Home screen: the time, the weather, what's next today, and the week at a glance"></td>
     <td><img src="docs/screenshots/week.jpg" alt="Week screen: seven columns of events with the daily forecast"></td>
+  </tr>
+  <tr>
     <td><img src="docs/screenshots/month.jpg" alt="Month screen: the whole month as a grid"></td>
-    <td><img src="docs/screenshots/ambient.jpg" alt="Photo screen: just the picture and a small clock"></td>
+    <td><img src="docs/screenshots/ambient.jpg" alt="Photo screen: a portrait photo shown whole, with a small clock"></td>
   </tr>
 </table>
 

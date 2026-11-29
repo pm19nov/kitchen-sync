@@ -26,6 +26,7 @@ If a `CLAUDE.local.md` exists, it holds the local household's own setup (gitigno
 - `npm run dev`: server (:8787) plus Vite (:5173; open this one).
 - `npm run check`: typecheck, Prettier, tests and secret scan. Run it before committing.
 - `npm test` (Vitest), `npm run typecheck` (all three tsconfigs), `npm run format`.
+- `npm run build:demo`: the live demo (static, built-in data; `?photo=dusk&clean=1` for recordings) into `dist/demo`; deployed to GitHub Pages on push.
 - `npm run build && npm start`: production build served by Fastify on :8787.
 - **Screenshot at TV size:** headless Chrome with
   `--window-size=1920,1080 --virtual-time-budget=15000 --screenshot=… http://127.0.0.1:8787/`.

@@ -32,6 +32,7 @@
     "dev:server": "tsx watch server/src/index.ts",
     "dev:web": "vite",
     "build": "vite build && tsc -p tsconfig.server.json",
+    "build:demo": "VITE_DEMO=1 vite build --base=/ourglass/ --outDir ../dist/demo --emptyOutDir && node scripts/demo-assets.mjs dist/demo/demo",
     "start": "node dist/node/server/src/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
