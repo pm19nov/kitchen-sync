@@ -10,7 +10,9 @@ StartLimitIntervalSec=0
 ExecStart=@ROOT@/deploy/kiosk.sh
 Restart=always
 RestartSec=3
-MemoryMax=2500M
+# Hard ceiling for the browser, scaled to the Pi's memory by install.sh (55% of RAM, at most 2500 MB): a leak gets the
+# browser restarted instead of freezing the whole Pi. (Needs the memory controller, which install.sh --system enables.)
+MemoryMax=@KIOSK_MEMORY@
 
 [Install]
 WantedBy=default.target

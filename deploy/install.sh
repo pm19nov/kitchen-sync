@@ -19,11 +19,16 @@ case "$ROOT$NODE" in *[[:space:]\|\&\\]*) echo "The project and Node paths must 
 # .env holds app-specific passwords and the private album link: readable by you only.
 chmod 600 .env
 
+# The browser's memory ceiling, scaled to this Pi: 55% of RAM, at most 2500 MB (~1000 MB on a 2 GB Pi 4).
+TOTAL_MB="$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)"
+KIOSK_MB=$((TOTAL_MB * 55 / 100))
+[ "$KIOSK_MB" -le 2500 ] || KIOSK_MB=2500
+
 UNIT_DIR="$HOME/.config/systemd/user"
 mkdir -p "$UNIT_DIR" "$HOME/.config/labwc"
 for unit in ourglass.service ourglass-kiosk.service ourglass-watchdog.service; do
   # The unit files are templates: fill in where the project and Node actually are.
-  sed -e "s|@ROOT@|$ROOT|g" -e "s|@NODE@|$NODE|g" "deploy/$unit" > "$UNIT_DIR/$unit"
+  sed -e "s|@ROOT@|$ROOT|g" -e "s|@NODE@|$NODE|g" -e "s|@KIOSK_MEMORY@|${KIOSK_MB}M|g" "deploy/$unit" > "$UNIT_DIR/$unit"
 done
 systemctl --user daemon-reload
 systemctl --user enable --now ourglass.service ourglass-watchdog.service
@@ -34,6 +39,26 @@ AUTOSTART="$HOME/.config/labwc/autostart"
 # start-up (display settings, panel) keeps running, with the kiosk added at the end.
 if [ ! -f "$AUTOSTART" ] && [ -f /etc/xdg/labwc/autostart ]; then cp /etc/xdg/labwc/autostart "$AUTOSTART"; fi
 grep -q ourglass-kiosk "$AUTOSTART" 2>/dev/null || cat deploy/labwc-autostart >> "$AUTOSTART"
+
+# Output 1080p: a 4K TV otherwise gets 4K at 30 Hz, which a Pi 4 can't animate smoothly (the TV upscales 1080p cleanly).
+# Saved where Raspberry Pi OS's own Screen Configuration keeps it (kanshi), so it holds across reboots; an existing
+# layout is left alone, and OURGLASS_KEEP_RESOLUTION=1 skips this.
+KANSHI="$HOME/.config/kanshi/config"
+if [ "${OURGLASS_KEEP_RESOLUTION:-}" != 1 ] && [ ! -f "$KANSHI" ]; then
+  mkdir -p "$(dirname "$KANSHI")"
+  cat >"$KANSHI" <<'EOF'
+# Written by Ourglass (deploy/install.sh): 1080p on whichever HDMI port the TV uses. Change it in Screen Configuration.
+profile ourglass-hdmi0 {
+	output HDMI-A-1 enable mode 1920x1080@60.000 position 0,0
+}
+profile ourglass-hdmi1 {
+	output HDMI-A-2 enable mode 1920x1080@60.000 position 0,0
+}
+EOF
+  pkill -HUP -x kanshi 2>/dev/null || true # apply now if the desktop is running
+  echo "✓ Display set to 1080p"
+fi
+
 # Keep user services running without anyone logged in on a terminal.
 loginctl enable-linger "$USER"
 echo "✓ Services installed for $ROOT. Reboot to start the display, or run: systemctl --user start ourglass-kiosk"
@@ -44,6 +69,13 @@ if [ "${1:-}" = "--system" ]; then
   CONFIG=/boot/firmware/config.txt
   [ -f "$CONFIG" ] || CONFIG=/boot/config.txt
   grep -q '^dtparam=watchdog=on' "$CONFIG" || echo 'dtparam=watchdog=on' | sudo tee -a "$CONFIG" >/dev/null
+  # Raspberry Pi kernels boot with the memory controller off (cgroup_disable=memory), which makes every MemoryMax= in
+  # the services above a silent no-op. Turn it back on (costs ~1% of RAM). cmdline.txt must stay a single line.
+  CMDLINE="$(dirname "$CONFIG")/cmdline.txt"
+  if grep -q 'cgroup_disable=memory' /proc/cmdline && [ -f "$CMDLINE" ] && ! grep -q 'cgroup_enable=memory' "$CMDLINE"; then
+    sudo sed -i '1 s/$/ cgroup_enable=memory cgroup_memory=1/' "$CMDLINE"
+    echo "✓ Memory limits enabled (after reboot)"
+  fi
   sudo mkdir -p /etc/systemd/system.conf.d
   printf '[Manager]\nRuntimeWatchdogSec=15s\nRebootWatchdogSec=2min\n' | sudo tee /etc/systemd/system.conf.d/ourglass-watchdog.conf >/dev/null
   # Logs in RAM (capped) instead of on the SD card.

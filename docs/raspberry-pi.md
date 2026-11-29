@@ -73,12 +73,15 @@ You can also edit `~/ourglass/.env` directly ([docs/configuration.md](configurat
 | Service | What it does |
 |---|---|
 | `ourglass` | The server: Node, with a heap cap of 256 MB and a hard memory limit of 600 MB, running at lower priority than the browser. |
-| `ourglass-kiosk` | Chromium in kiosk mode. It waits until the server answers, so it never shows a "can't connect" page. |
+| `ourglass-kiosk` | Chromium in kiosk mode, with a memory ceiling of 55% of the Pi's RAM. It waits until the server answers, so it never shows a "can't connect" page. |
 | `ourglass-watchdog` | Restarts the server or the browser when they are running but no longer working. |
 
 With `--system` (the installer's default), it also:
 - turns on the Pi's **hardware watchdog**, which reboots the Pi within about 15 s if the whole system freezes;
-- keeps logs in RAM (64 MB), which saves wear on the SD card.
+- keeps logs in RAM (64 MB), which saves wear on the SD card;
+- turns on the kernel's memory controller (Raspberry Pi kernels ship with it off), so the services' memory ceilings are enforced.
+
+The installer also sets the screen to **1080p** (saved in Raspberry Pi OS's display settings, so it holds across reboots). On a 4K TV, the Pi otherwise picks 4K at 30 Hz, which a Pi 4 can't animate smoothly.
 
 The project can live in any folder: the service files are filled in with its real path and Node's location.
 `./deploy/uninstall.sh` removes the services again.

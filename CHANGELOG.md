@@ -11,6 +11,11 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - `npm run card`: prepares a Raspberry Pi OS card (Wi-Fi, login, SSH key, time zone) on computers that can't run Imager 2.
 - **Live demo** on GitHub Pages and an animated preview in the README.
 
+### Fixed (found on a real Raspberry Pi 4)
+- Memory ceilings were ignored: Raspberry Pi kernels boot with the memory controller off. `install.sh --system` turns it on, and the browser's ceiling now scales with RAM (it was 2500 MB, more than a 2 GB Pi has).
+- A 4K TV got 4K at 30 Hz. The installer now saves 1080p in the display settings (kanshi) so it holds across reboots.
+- The power status was empty on Raspberry Pi OS Trixie. It now comes from `vcgencmd` and the kernel's under-voltage sensor.
+
 ### Changed
 - Renamed to **Ourglass**.
 - `start.sh` restarts the server when settings are saved from the phone.

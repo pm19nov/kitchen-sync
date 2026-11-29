@@ -39,11 +39,26 @@ describe('parsers', () => {
   });
 });
 
-function probe(files: Record<string, string>, cpus: () => os.CpuInfo[]): SystemProbe & { reads: string[] } {
+function probe(
+  files: Record<string, string>,
+  cpus: () => os.CpuInfo[],
+  extra: { dirs?: Record<string, string[]>; vcgencmd?: string | null } = {},
+): SystemProbe & { reads: string[]; runs: number } {
   const reads: string[] = [];
-  return {
+  const p = {
     reads,
-    read: async (f) => {
+    runs: 0,
+    list: async (dir: string) => {
+      const d = extra.dirs?.[dir];
+      if (!d) throw Object.assign(new Error('missing'), { code: 'ENOENT' });
+      return d;
+    },
+    run: async () => {
+      p.runs++;
+      if (extra.vcgencmd == null) throw Object.assign(new Error('not found'), { code: 'ENOENT' });
+      return extra.vcgencmd;
+    },
+    read: async (f: string) => {
       reads.push(f);
       if (f in files) return files[f]!;
       throw Object.assign(new Error('missing'), { code: 'ENOENT' });
@@ -55,6 +70,7 @@ function probe(files: Record<string, string>, cpus: () => os.CpuInfo[]): SystemP
     uptime: () => 1234.4,
     now: () => Date.parse('2026-11-28T10:00:00Z'),
   };
+  return p;
 }
 
 describe('SystemMonitor', () => {
@@ -83,6 +99,30 @@ describe('SystemMonitor', () => {
     expect((await m.sample()).cpuPercent).toBe(100);
   });
 
+  it('reads power from vcgencmd (once a minute) and the rpi_volt alarm on Raspberry Pi OS Trixie', async () => {
+    const p = probe(
+      {
+        '/sys/class/hwmon/hwmon1/name': 'rpi_volt\n',
+        '/sys/class/hwmon/hwmon1/in0_lcrit_alarm': '0\n',
+        '/sys/class/hwmon/hwmon0/name': 'cpu_thermal\n',
+      },
+      () => [core(1, 1)],
+      { dirs: { '/sys/class/hwmon': ['hwmon0', 'hwmon1'] }, vcgencmd: 'throttled=0x0\n' },
+    );
+    const m = new SystemMonitor(p);
+    expect((await m.sample()).power).toEqual({ underVoltage: false, throttled: false, everUnderVoltage: false });
+    await m.sample();
+    expect(p.runs).toBe(1); // cached for a minute
+  });
+
+  it('raises under-voltage from the live kernel alarm', async () => {
+    const p = probe({ '/sys/class/hwmon/hwmon1/name': 'rpi_volt', '/sys/class/hwmon/hwmon1/in0_lcrit_alarm': '1' }, () => [core(1, 1)], {
+      dirs: { '/sys/class/hwmon': ['hwmon1'] },
+      vcgencmd: null,
+    });
+    expect((await new SystemMonitor(p).sample()).power).toEqual({ underVoltage: true, throttled: false, everUnderVoltage: true });
+  });
+
   it('falls back to os memory and leaves Pi-only readings null elsewhere (a Mac), reading missing files once', async () => {
     const p = probe({}, () => [core(1, 1)]);
     const m = new SystemMonitor(p);
@@ -90,6 +130,7 @@ describe('SystemMonitor', () => {
     const s = await m.sample();
     expect(s).toMatchObject({ memoryPercent: 75, memoryTotalMb: 8192, temperatureC: null, power: null });
     expect(p.reads).toHaveLength(3);
+    expect(p.runs).toBe(1); // vcgencmd isn't there: never asked again
   });
 });
 

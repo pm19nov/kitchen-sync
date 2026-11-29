@@ -5,7 +5,8 @@
  *
  * Works on any OS: where a reading isn't available (no thermal zone on a Mac, no Pi firmware), it is null.
  */
-import { readFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import type { SystemStats } from '../../shared/types.js';
 
@@ -72,6 +73,9 @@ export function parseThrottled(text: string): SystemStats['power'] {
 
 export interface SystemProbe {
   read(file: string): Promise<string>;
+  list(dir: string): Promise<string[]>;
+  /** Runs a command and returns its output (rejects if it is missing or fails). */
+  run(cmd: string, args: string[]): Promise<string>;
   cpus(): os.CpuInfo[];
   totalmem(): number;
   freemem(): number;
@@ -82,6 +86,11 @@ export interface SystemProbe {
 
 export const realProbe: SystemProbe = {
   read: (file) => readFile(file, 'utf8'),
+  list: (dir) => readdir(dir),
+  run: (cmd, args) =>
+    new Promise((resolve, reject) =>
+      execFile(cmd, args, { timeout: 3000, encoding: 'utf8' }, (err, out) => (err ? reject(err) : resolve(out))),
+    ),
   cpus: () => os.cpus(),
   totalmem: () => os.totalmem(),
   freemem: () => os.freemem(),
@@ -92,8 +101,11 @@ export const realProbe: SystemProbe = {
 
 const THERMAL = '/sys/class/thermal/thermal_zone0/temp';
 const MEMINFO = '/proc/meminfo';
-/** Raspberry Pi OS exposes the firmware flags here (same value as `vcgencmd get_throttled`). */
+/** Older Raspberry Pi OS exposes the firmware flags here (same value as `vcgencmd get_throttled`). */
 const THROTTLED = '/sys/devices/platform/soc/soc:firmware/get_throttled';
+const HWMON = '/sys/class/hwmon';
+/** `vcgencmd` starts a process: ask at most this often (the flags change slowly). */
+const VCGENCMD_EVERY_MS = 60_000;
 
 export class SystemMonitor {
   private prevCpu: CpuTimes | null = null;
@@ -101,6 +113,10 @@ export class SystemMonitor {
   private timer: ReturnType<typeof setInterval> | null = null;
   /** Files that don't exist on this machine are not read again. */
   private readonly missing = new Set<string>();
+  /** The kernel's Raspberry Pi under-voltage sensor (hwmon "rpi_volt"), found once: undefined = not looked yet. */
+  private voltAlarm: string | null | undefined;
+  private vcgencmd: { at: number; power: SystemStats['power'] } | null = null;
+  private vcgencmdMissing = false;
 
   constructor(private readonly probe: SystemProbe = realProbe) {}
 
@@ -141,13 +157,59 @@ export class SystemMonitor {
       memoryUsedMb: mem.totalMb > 0 ? usedMb : null,
       memoryTotalMb: mem.totalMb > 0 ? mem.totalMb : null,
       temperatureC: thermal ? parseThermal(thermal) : null,
-      power: throttled ? parseThrottled(throttled) : null,
+      power: await this.power(throttled),
       load1: Math.round((p.loadavg()[0] ?? 0) * 100) / 100,
       uptimeSeconds: Math.round(p.uptime()),
       sampledAt: new Date(p.now()).toISOString(),
     };
     this.latest = stats;
     return stats;
+  }
+
+  /**
+   * Under-voltage and throttling. Where they live depends on the OS version: the firmware file (older Raspberry Pi OS),
+   * else `vcgencmd get_throttled` (cached for a minute), plus the kernel's under-voltage alarm (rpi_volt), which is
+   * live. Null on machines that have none of them.
+   */
+  private async power(throttledFile: string | null): Promise<SystemStats['power']> {
+    let power = throttledFile ? parseThrottled(throttledFile) : null;
+    if (!power && !this.vcgencmdMissing) {
+      const now = this.probe.now();
+      if (!this.vcgencmd || now - this.vcgencmd.at >= VCGENCMD_EVERY_MS) {
+        try {
+          this.vcgencmd = { at: now, power: parseThrottled(await this.probe.run('vcgencmd', ['get_throttled'])) };
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === 'ENOENT') this.vcgencmdMissing = true;
+          this.vcgencmd = { at: now, power: null };
+        }
+      }
+      power = this.vcgencmd.power;
+    }
+    const alarm = await this.underVoltageAlarm();
+    if (alarm === null) return power;
+    return {
+      underVoltage: alarm || (power?.underVoltage ?? false),
+      throttled: power?.throttled ?? false,
+      everUnderVoltage: alarm || (power?.everUnderVoltage ?? false),
+    };
+  }
+
+  /** True/false from the rpi_volt sensor's alarm, or null where there is no such sensor. */
+  private async underVoltageAlarm(): Promise<boolean | null> {
+    if (this.voltAlarm === undefined) {
+      this.voltAlarm = null;
+      try {
+        for (const dir of await this.probe.list(HWMON)) {
+          const name = (await this.tryRead(`${HWMON}/${dir}/name`))?.trim();
+          if (name === 'rpi_volt') this.voltAlarm = `${HWMON}/${dir}/in0_lcrit_alarm`;
+        }
+      } catch {
+        // No hwmon (macOS): nothing to watch.
+      }
+    }
+    if (!this.voltAlarm) return null;
+    const value = await this.tryRead(this.voltAlarm);
+    return value === null ? null : value.trim() === '1';
   }
 
   private async tryRead(file: string): Promise<string | null> {
