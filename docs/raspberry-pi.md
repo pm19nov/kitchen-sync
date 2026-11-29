@@ -26,6 +26,17 @@ In [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choose **Raspbe
 - your Wi-Fi network;
 - SSH turned on, so you can do the next step from your computer.
 
+### Mac on macOS 12 or older (Imager 2 needs macOS 13)
+
+Raspberry Pi Imager 2 writes the settings in the format the current Raspberry Pi OS expects. Older Imager versions (1.9.x, which
+run on macOS 12) write the OS but skip Wi-Fi, login and SSH on it. Instead:
+
+1. In Imager 1.9.6, choose **Raspberry Pi OS (64-bit)** and your card, and answer **No** to "apply OS customisation settings?".
+2. When it finishes, take the card out and put it back in (the Mac shows a disk called **bootfs**).
+3. In this project folder run `npm run card`. It asks for Wi-Fi, a username and password (hidden), the Pi's name and the time
+   zone, adds an SSH key so your Mac can connect without a password, and writes them to the card in Imager 2's format.
+   The login password is stored only as a hash. Then it ejects the card.
+
 ## 2. Install (one line)
 
 Boot the Pi, connect over SSH (`ssh you@raspberrypi.local`) or open its terminal, and run:
