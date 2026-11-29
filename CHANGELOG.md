@@ -2,6 +2,18 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- **Set up from your phone:** on first start the screen shows a QR code. The phone page has city search (location and
+  time zone in one tap), formats, people, calendar links, iCloud accounts and photos. `npm run setup` reopens it.
+- **One-line Raspberry Pi installer** (`scripts/install-pi.sh`), which also updates. CI runs it on arm64 Linux.
+- **Live demo** on GitHub Pages and an animated preview in the README.
+
+### Changed
+- Renamed to **Ourglass**.
+- `start.sh` restarts the server when settings are saved from the phone.
+
 ## [0.1.0] – 2026-11-28
 
 First public release.

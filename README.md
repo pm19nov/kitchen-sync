@@ -37,6 +37,7 @@ Ourglass is one cohesive, glanceable design, read from across a room, that a $35
 - **Little delights:** emoji picked from event titles, a greeting by time of day, sparkles on birthdays and festivals, countdowns on quiet days. Includes a ready-made preset for Marathi festivals with Marathi names.
 - **Device health on screen:** CPU, memory, temperature and the Pi's under-voltage/throttling flags in a small pill (`SYSTEM_STATS=on|alerts|off`).
 - **Your formats:** °F or °C, 12- or 24-hour clock, weeks starting Sunday or Monday.
+- **Set up from your phone:** scan the QR code on the TV; no keyboard, no config files. A one-line installer sets up the Pi.
 
 ### Built to run unattended
 
@@ -49,20 +50,28 @@ Ourglass is one cohesive, glanceable design, read from across a room, that a $35
 - **Gentle on the Pi:** nothing animates forever, and photos are pre-resized and pre-blurred, so the GPU never blurs live. It idles at a few percent CPU.
 - **Private:** everything runs on your own device. Secrets live only in `.env`, which is gitignored and guarded by a pre-commit secret scanner. Photos are stored without location metadata.
 
-## Quick start (any computer)
+## Quick start
+
+### On a Raspberry Pi (the real thing)
+
+Flash **Raspberry Pi OS (64-bit)** with the desktop, connect the Pi to your TV and Wi-Fi, then run this one line over SSH or in its terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/pm19nov/ourglass/main/scripts/install-pi.sh | bash
+```
+
+Reboot, and the TV shows a QR code. **Scan it with your phone** to set things up: search for your city, choose °F or °C, then add calendars and photos. Saving restarts the screen with your settings. Run the same line again any time to update. Details: [docs/raspberry-pi.md](docs/raspberry-pi.md).
+
+### On any computer (to try it or to develop)
 
 You need **Node.js 22+**.
 
 ```bash
-git clone https://github.com/pm19nov/ourglass.git
-cd ourglass
-cp .env.example .env && chmod 600 .env   # then set LATITUDE and LONGITUDE at least
-npm run app                              # builds, starts on :8787 and opens the display
+git clone https://github.com/pm19nov/ourglass.git && cd ourglass
+npm run app        # builds, starts on :8787 and opens the display
 ```
 
-With no calendars configured you'll see sample events, so you can try it straight away. Add your calendars and photos next: see **[docs/configuration.md](docs/configuration.md)**.
-
-To put it on a TV, follow **[docs/raspberry-pi.md](docs/raspberry-pi.md)**: about 30 minutes from a blank SD card to a self-starting kiosk.
+The first start shows the same QR code: set it up from your phone, or edit `.env` by hand (see [docs/configuration.md](docs/configuration.md)). Until a calendar is added you'll see sample events. Change settings later with `npm run setup`.
 
 ### Handy URLs
 

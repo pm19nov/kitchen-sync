@@ -53,3 +53,47 @@ jobs:
       - name: gitleaks (whole history)
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --redact --no-banner
+
+  installer:
+    name: Pi installer (arm64)
+    # The real scripts/install-pi.sh on 64-bit ARM Linux, installing this commit: fresh install, then an update.
+    # Stubbed: what a cloud runner lacks (a desktop session and the user's systemd manager), and Chromium (on Ubuntu
+    # it is a snap). Everything else is real: apt, Node, npm ci, the build, .env, the generated service files.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Stub the desktop and user systemd
+        run: |
+          mkdir -p "$HOME/stubs"
+          for cmd in systemctl loginctl chromium; do
+            printf '#!/bin/sh\necho "[stub] %s $*" >> "$HOME/stubs.log"\n' "$cmd" > "$HOME/stubs/$cmd"
+            chmod +x "$HOME/stubs/$cmd"
+          done
+          echo "$HOME/stubs" >> "$GITHUB_PATH"
+          git branch -f installer-test HEAD
+      - name: Fresh install
+        run: OURGLASS_REPO="file://$GITHUB_WORKSPACE" OURGLASS_REF=installer-test OURGLASS_NO_SYSTEM=1 bash scripts/install-pi.sh
+      - name: Check the result
+        run: |
+          set -x
+          test -f ~/ourglass/dist/node/server/src/index.js
+          test "$(stat -c %a ~/ourglass/.env)" = 600
+          grep -q "WorkingDirectory=$HOME/ourglass" ~/.config/systemd/user/ourglass.service
+          grep -q "ExecStart=$(command -v node) " ~/.config/systemd/user/ourglass.service
+          ! grep -q '@ROOT@\|@NODE@' ~/.config/systemd/user/*.service
+          grep -q ourglass-kiosk ~/.config/labwc/autostart
+          grep -q "enable --now ourglass.service ourglass-watchdog.service" ~/stubs.log
+      - name: Update (run again)
+        run: OURGLASS_REPO="file://$GITHUB_WORKSPACE" OURGLASS_REF=installer-test OURGLASS_NO_SYSTEM=1 bash scripts/install-pi.sh | tee update.log && grep -q "updated" update.log
+      - name: Installed server starts in phone-setup mode
+        run: |
+          cd ~/ourglass
+          node dist/node/server/src/index.js > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/api/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8787/api/setup | grep -q '"reason":"first-run"'
+          curl -sf http://127.0.0.1:8787/api/setup/qr.svg | grep -q '<svg'

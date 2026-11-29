@@ -14,11 +14,18 @@ restart loop.
 After changing `.env`, restart the server: `systemctl --user restart ourglass` on a Pi, or Ctrl-C and
 `npm run app`. The display notices the restart and reloads itself.
 
+## The easy way: your phone
+
+While `LATITUDE`/`LONGITUDE` are empty (a fresh install), the screen shows a **QR code**. Scan it with a phone on the same
+Wi-Fi, fill in the page (city search, formats, people, calendars, photos) and save. `npm run setup` shows the QR code again
+later, for 30 minutes. The page only ever writes the settings below, checks them exactly as startup does, and never shows
+saved passwords or links back.
+
 ## Required
 
 | Setting | Example | |
 |---|---|---|
-| `LATITUDE`, `LONGITUDE` | `40.68`, `-73.94` | Decimal degrees, for the weather forecast. |
+| `LATITUDE`, `LONGITUDE` | `40.68`, `-73.94` | Decimal degrees, for the weather forecast. Empty = phone setup. |
 
 ## Place and formats
 
@@ -140,5 +147,6 @@ schedule.
 | `PORT` | `8787` | |
 | `HOST` | `127.0.0.1` | Keep it local. `0.0.0.0` exposes your calendar to your whole network, and there is no login. |
 | `DATA_DIR` | `./data` | Caches and processed photos. Safe to delete: everything is rebuilt on the next sync. |
+| `SETUP_PORT` | `8788` | The phone setup page's port. Open on your network only while setup is active. |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug` or `trace`. |
 | `CALDAV_URL` | `https://caldav.icloud.com/` | Any standard CalDAV server should work. |

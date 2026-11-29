@@ -24,38 +24,40 @@ In [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choose **Raspbe
 (Bookworm or later). In the settings (⚙), set:
 - a username and password;
 - your Wi-Fi network;
-- SSH turned on, so you can do everything below from your computer.
+- SSH turned on, so you can do the next step from your computer.
 
-Boot the Pi, then make the desktop log in automatically and never blank the screen:
+## 2. Install (one line)
 
-```bash
-sudo raspi-config nonint do_boot_behaviour B4   # desktop, automatic login
-sudo raspi-config nonint do_blanking 1          # disable screen blanking
-```
-
-## 2. Install Node.js 22 and Ourglass
+Boot the Pi, connect over SSH (`ssh you@raspberrypi.local`) or open its terminal, and run:
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt-get install -y nodejs git
-
-git clone https://github.com/pm19nov/ourglass.git ~/ourglass
-cd ~/ourglass
-npm ci
-npm run build
-cp .env.example .env && chmod 600 .env
-nano .env        # at least LATITUDE / LONGITUDE; see docs/configuration.md
-npm run calendars   # optional: checks your calendars
+curl -fsSL https://raw.githubusercontent.com/pm19nov/ourglass/main/scripts/install-pi.sh | bash
 ```
 
-## 3. Install the services
+The installer:
+- installs Node.js 22, Chromium, git and a colour-emoji font;
+- downloads Ourglass into `~/ourglass` and builds it, which takes a couple of minutes;
+- turns on desktop auto-login and turns off screen blanking;
+- sets up the services and watchdogs (below).
 
-```bash
-./deploy/install.sh --system
-sudo reboot
-```
+It is safe to run again: that's also how you **update**. Options: `OURGLASS_DIR` (install folder), `OURGLASS_REF` (branch or tag),
+`OURGLASS_NO_SYSTEM=1` (don't change desktop and system settings).
 
-`install.sh` sets up three systemd **user** services (no root processes) and makes them start at boot:
+## 3. Set up from your phone
+
+Reboot (`sudo reboot`). The TV shows a **QR code**. Scan it with your phone's camera; the phone must be on the same Wi-Fi. On your phone:
+- search for your city (this fills in the location and time zone);
+- pick °F/°C, 12/24-hour and the week start;
+- add calendar links, iCloud accounts and photos.
+
+**Save**, and the screen restarts with your settings.
+
+To change something later, run `cd ~/ourglass && npm run setup`. The QR code appears again for 30 minutes, or until you save.
+You can also edit `~/ourglass/.env` directly ([docs/configuration.md](configuration.md)), then run `systemctl --user restart ourglass`.
+
+### What gets installed
+
+`deploy/install.sh` (run by the installer) sets up three systemd **user** services (no root processes) that start at boot:
 
 | Service | What it does |
 |---|---|
@@ -63,13 +65,24 @@ sudo reboot
 | `ourglass-kiosk` | Chromium in kiosk mode. It waits until the server answers, so it never shows a "can't connect" page. |
 | `ourglass-watchdog` | Restarts the server or the browser when they are running but no longer working. |
 
-`--system` (needs sudo) also does three things:
-- installs a colour-emoji font, without which event emoji show as boxes;
+With `--system` (the installer's default), it also:
 - turns on the Pi's **hardware watchdog**, which reboots the Pi within about 15 s if the whole system freezes;
 - keeps logs in RAM (64 MB), which saves wear on the SD card.
 
 The project can live in any folder: the service files are filled in with its real path and Node's location.
 `./deploy/uninstall.sh` removes the services again.
+
+### Manual install
+
+If you'd rather not pipe a script into bash, run the same steps by hand:
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs git
+git clone https://github.com/pm19nov/ourglass.git ~/ourglass && cd ~/ourglass
+npm ci && npm run build && cp .env.example .env && chmod 600 .env
+sudo raspi-config nonint do_boot_behaviour B4 && sudo raspi-config nonint do_blanking 1
+./deploy/install.sh --system && sudo reboot
+```
 
 ## How it recovers
 
@@ -97,11 +110,7 @@ systemctl --user restart ourglass           # after editing .env
 
 ### Updating
 
-```bash
-cd ~/ourglass && git pull && npm ci && npm run build && systemctl --user restart ourglass
-```
-
-The display reloads itself when the server comes back.
+Run the installer line again. The display reloads itself when the server comes back.
 
 ## Device stats and heat
 
@@ -131,6 +140,7 @@ Turning those CEC presses into key presses for the page is a planned feature; co
 | Symptom | Check |
 |---|---|
 | Black screen after boot | `systemctl --user status ourglass-kiosk`. Make sure automatic desktop login is on (step 1). |
+| QR code doesn't open on the phone | The phone must be on the same Wi-Fi as the Pi (not a guest network). Some routers block devices from seeing each other ("AP isolation"); turn that off, or edit `.env` over SSH. |
 | "Invalid configuration" in the journal | `journalctl --user -u ourglass -n 30` shows exactly which setting to fix. |
 | Emoji show as boxes | `sudo apt install fonts-noto-color-emoji`, then restart the kiosk. |
 | Photos don't appear | `curl -s localhost:8787/api/health` → the `photos` source's `lastError`. For iCloud, check that Public Website is still on. |

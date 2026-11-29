@@ -251,6 +251,54 @@ poll<DisplayConfig>('config', '/api/config', MINUTE, (c) => {
     });
   }
 });
+// ---------- Phone setup: a QR code on the screen while setup is active ----------
+
+interface SetupStatus {
+  active: boolean;
+  reason: 'first-run' | 'requested' | null;
+  url: string | null;
+}
+
+let setupCard: HTMLElement | null = null;
+function showSetup(status: SetupStatus): void {
+  if (!status.active || !status.url) {
+    setupCard?.remove();
+    setupCard = null;
+    return;
+  }
+  // On first run nothing else can render: showing the QR code counts as drawing (keeps the heartbeat going).
+  if (!config) lastRenderOk = Date.now();
+  const src = `/api/setup/qr.svg?s=${encodeURIComponent(status.url.slice(-8))}`;
+  if (setupCard?.dataset.src === src) return;
+  setupCard?.remove();
+  const firstRun = status.reason === 'first-run';
+  const qr = document.createElement('img');
+  qr.className = 'setup-qr';
+  qr.alt = 'QR code to open the setup page on your phone';
+  qr.src = src;
+  const text = document.createElement('div');
+  text.className = 'setup-text';
+  const title = document.createElement('div');
+  title.className = 'setup-title';
+  title.textContent = firstRun ? 'Welcome to Ourglass' : 'Change settings';
+  const steps = document.createElement('div');
+  steps.className = 'setup-steps';
+  steps.textContent = 'Scan with your phone’s camera to set things up. Your phone needs to be on the same Wi-Fi.';
+  const url = document.createElement('div');
+  url.className = 'setup-url';
+  url.textContent = status.url.replace(/\?t=.*/, '');
+  text.append(title, steps, url);
+  setupCard = document.createElement('div');
+  setupCard.className = 'setup-layer';
+  setupCard.dataset.src = src;
+  const card = document.createElement('div');
+  card.className = 'setup-card';
+  card.append(qr, text);
+  setupCard.append(card);
+  stage.append(setupCard);
+}
+if (!DEMO) poll<SetupStatus>('setup', '/api/setup', 10_000, showSetup, { timeoutMs: 5_000, redraw: false });
+
 poll<Sourced<Weather>>('weather', '/api/weather', 5 * MINUTE, (w) => (weather = w));
 poll<Sourced<CalendarEvent[]>>('events', '/api/events', 2 * MINUTE, (e) => (events = e));
 // The very first album sync downloads every photo, which can take a minute or two on the Pi.

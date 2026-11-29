@@ -1,13 +1,15 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, LogController } from 'fastify';
 import { z } from 'zod';
 import type { CalendarEvent, DisplayConfig, Photo, Sourced, SystemStats, Weather } from '../../shared/types.js';
 import { type CachedSource, SourceUnavailableError } from './cache.js';
 import { mergeEvents } from './calendar/household.js';
 import type { Config } from './config.js';
 import type { StoredPhoto } from './photos/library.js';
+import { registerSetupRoutes } from './setup/routes.js';
+import type { SetupManager } from './setup/setup.js';
 import type { SystemMonitor } from './system.js';
 
 export interface Sources {
@@ -22,10 +24,12 @@ export interface AppOptions {
   sources: Sources;
   /** Device stats for the display's stats pill and /api/health; omitted in tests that don't need them. */
   system?: Pick<SystemMonitor, 'current'>;
+  /** Phone setup (QR code on the screen). */
+  setup?: SetupManager;
   logger?: boolean | { level: string };
 }
 
-const startedAt = Date.now();
+export const startedAt = Date.now();
 
 /** What the display reports every 30 s, proving it is alive and drawing (the watchdog restarts it if this stops). */
 const heartbeatSchema = z.object({
@@ -35,10 +39,10 @@ const heartbeatSchema = z.object({
 });
 type Heartbeat = z.infer<typeof heartbeatSchema>;
 
-export async function buildApp({ config, sources, system, logger = false }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ config, sources, system, setup, logger = false }: AppOptions): Promise<FastifyInstance> {
   // Routine polling (the display asks every few seconds) isn't logged: on a Pi that would be ~30k journal lines a
   // day. Errors and warnings still are.
-  const app = Fastify({ logger, disableRequestLogging: true });
+  const app = Fastify({ logger, logController: quietRequests() });
 
   // Data must always be live from our own cache, never from the browser's HTTP cache.
   app.addHook('onSend', async (req, reply) => {
@@ -115,14 +119,8 @@ export async function buildApp({ config, sources, system, logger = false }: AppO
     return system.current();
   });
 
-  let display: (Heartbeat & { at: number }) | null = null;
-
-  app.post('/api/heartbeat', { bodyLimit: 1024 }, async (req, reply) => {
-    const parsed = heartbeatSchema.safeParse(req.body);
-    if (!parsed.success) return reply.code(400).send({ error: 'invalid heartbeat' });
-    display = { ...parsed.data, at: Date.now() };
-    return reply.code(204).send();
-  });
+  const display = registerHeartbeat(app);
+  if (setup) registerSetupRoutes(app, setup);
 
   // `ok` is about data (false while offline with nothing cached); the watchdog only needs this to answer,
   // plus `display.lastSeenSecondsAgo` to know the screen is still drawing.
@@ -132,14 +130,7 @@ export async function buildApp({ config, sources, system, logger = false }: AppO
       ok: statuses.every((s) => s.fetchedAt !== null),
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
       memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
-      display: display
-        ? {
-            lastSeenSecondsAgo: Math.round((Date.now() - display.at) / 1000),
-            view: display.view,
-            heapMb: display.heapMb,
-            uptimeSeconds: display.uptimeSeconds,
-          }
-        : null,
+      display: display(),
       system: system ? await system.current() : null,
       sources: statuses,
     };
@@ -151,4 +142,39 @@ export async function buildApp({ config, sources, system, logger = false }: AppO
   }
 
   return app;
+}
+
+export interface DisplayStatus {
+  lastSeenSecondsAgo: number;
+  view: string;
+  heapMb: number | null;
+  uptimeSeconds: number;
+}
+
+/**
+ * POST /api/heartbeat: the display reports every 30 s that it is alive and drawing. Returns what /api/health shows
+ * (the watchdog restarts the browser when it goes quiet).
+ */
+export function registerHeartbeat(app: FastifyInstance): () => DisplayStatus | null {
+  let last: (Heartbeat & { at: number }) | null = null;
+  app.post('/api/heartbeat', { bodyLimit: 1024 }, async (req, reply) => {
+    const parsed = heartbeatSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid heartbeat' });
+    last = { ...parsed.data, at: Date.now() };
+    return reply.code(204).send();
+  });
+  return () =>
+    last
+      ? {
+          lastSeenSecondsAgo: Math.round((Date.now() - last.at) / 1000),
+          view: last.view,
+          heapMb: last.heapMb,
+          uptimeSeconds: last.uptimeSeconds,
+        }
+      : null;
+}
+
+/** No per-request log lines (the display polls every few seconds); warnings and errors are still logged. */
+export function quietRequests(): LogController {
+  return new LogController({ disableRequestLogging: true });
 }

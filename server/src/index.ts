@@ -12,10 +12,34 @@ import { CombinedAlbumClient, FolderAlbumClient } from './photos/folder.js';
 import { type AlbumClient, ICloudAlbumClient } from './photos/icloud.js';
 import { downloadImage, type StoredPhoto, storedPhotosSchema, syncAlbum } from './photos/library.js';
 import { processPhoto } from './photos/process.js';
+import { buildSetupOnlyApp } from './setup/routes.js';
+import { DEFAULT_SETUP_PORT, SetupManager } from './setup/setup.js';
 import { SystemMonitor } from './system.js';
 import { fetchWeather, weatherSchema } from './weather.js';
 
 loadEnv();
+
+/** Exit code meaning "restart me with the new settings": systemd restarts on any exit, scripts/start.sh on this one. */
+const RESTART = 75;
+const ENV_FILE = path.resolve('.env');
+const SETUP_PORT = Number(process.env.SETUP_PORT) || DEFAULT_SETUP_PORT;
+const restartAfterSetup = () => {
+  console.log('settings saved: restarting');
+  process.exit(RESTART);
+};
+
+// First run: nothing configured yet, so show a QR code on the screen and wait for the phone to fill in the settings.
+if (!process.env.LATITUDE?.trim() || !process.env.LONGITUDE?.trim()) await firstRun();
+
+async function firstRun(): Promise<never> {
+  const setup = new SetupManager({ envFile: ENV_FILE, port: SETUP_PORT, onSaved: restartAfterSetup, log: (m) => console.log(m) });
+  const app = await buildSetupOnlyApp({ staticDir: path.resolve(process.env.STATIC_DIR ?? './dist/web'), setup });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void setup.stop().finally(() => process.exit(0)));
+  await app.listen({ port: Number(process.env.PORT) || 8787, host: process.env.HOST || '127.0.0.1' });
+  await setup.start('first-run');
+  console.log('Ourglass is not set up yet: scan the QR code on the screen with your phone (same Wi-Fi).');
+  return new Promise<never>(() => {}); // runs until setup saves and restarts the process
+}
 
 let config: Config;
 try {
@@ -143,13 +167,17 @@ const sources: Sources = {
 
 const system = new SystemMonitor().start();
 
-const app = await buildApp({ config, logger: { level: config.logLevel }, sources, system });
+// `npm run setup` (or POST /api/setup/start from this device) opens the phone settings page again.
+const setup = new SetupManager({ envFile: ENV_FILE, port: SETUP_PORT, onSaved: restartAfterSetup, log: (m) => app.log.info(m) });
+
+const app = await buildApp({ config, logger: { level: config.logLevel }, sources, system, setup });
 
 // Graceful shutdown so systemd restarts are clean.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     app.log.info(`${signal} received, shutting down`);
     system.stop();
+    void setup.stop();
     // Never hang on shutdown: systemd would wait 90 s before killing us.
     setTimeout(() => process.exit(1), 5_000).unref();
     app.close().then(

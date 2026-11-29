@@ -905,3 +905,57 @@ body.demo {
 .demo-badge:hover {
   opacity: 1;
 }
+
+/* ---------- Phone setup: QR code card ---------- */
+.setup-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 10, 0.55);
+}
+.setup-card {
+  display: flex;
+  align-items: center;
+  gap: 64px;
+  padding: 56px 72px 56px 56px;
+  border-radius: 48px;
+  max-width: 1320px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(14, 16, 26, 0.82) 45%, rgba(8, 9, 16, 0.9));
+  box-shadow:
+    0 40px 100px rgba(0, 0, 0, 0.55),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.12);
+  animation: pop 0.9s var(--spring) both;
+}
+.setup-qr {
+  width: 380px;
+  height: 380px;
+  /* Dark on white with a quiet zone: what every phone camera reads first time. */
+  padding: 24px;
+  border-radius: 32px;
+  background: #fff;
+}
+.setup-text {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 620px;
+}
+.setup-title {
+  font-size: 64px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+.setup-steps {
+  font-size: 32px;
+  line-height: 1.35;
+  opacity: 0.85;
+}
+.setup-url {
+  font-size: 22px;
+  opacity: 0.5;
+  font-variant-numeric: tabular-nums;
+}

@@ -34,8 +34,8 @@ NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge 22 ] || fail "Node.js 22+ required, found $(node -v)."
 
 if [ ! -f .env ]; then
-  cp .env.example .env
-  fail "Created .env from .env.example. Set LATITUDE/LONGITUDE in .env, then run this again."
+  cp .env.example .env && chmod 600 .env
+  say "Created .env: the screen will show a QR code to finish setup from your phone"
 fi
 
 # Read PORT from .env (default 8787) without executing the file.
@@ -55,7 +55,11 @@ fi
 PIDS=()
 cleanup() {
   trap - INT TERM EXIT
-  for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; done
+  for pid in "${PIDS[@]:-}"; do
+    [ -n "$pid" ] || continue
+    pkill -P "$pid" 2>/dev/null || true # the server inside the restart loop
+    kill "$pid" 2>/dev/null || true
+  done
   wait 2>/dev/null || true
   say "Stopped"
 }
@@ -71,7 +75,13 @@ else
   say "Building"
   npm run build --silent >/dev/null
   say "Starting server on $URL"
-  node dist/node/server/src/index.js &
+  # Exit code 75 = settings were saved from the phone: start again with them (systemd does the same on the Pi).
+  ( while true; do
+      node dist/node/server/src/index.js
+      code=$?
+      [ "$code" -eq 75 ] || exit "$code"
+      printf '\033[1m▸ %s\033[0m\n' "Restarting with the new settings"
+    done ) &
   PIDS+=($!)
 fi
 
