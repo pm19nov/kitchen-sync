@@ -11,7 +11,7 @@ let root: string;
 let folder: string;
 let store: string;
 beforeEach(async () => {
-  root = await mkdtemp(path.join(tmpdir(), 'kitchen-sync-folder-'));
+  root = await mkdtemp(path.join(tmpdir(), 'ourglass-folder-'));
   folder = path.join(root, 'pictures');
   store = path.join(root, 'store');
   await mkdir(path.join(folder, 'trip'), { recursive: true });

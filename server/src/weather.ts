@@ -71,7 +71,7 @@ export function forecastUrl({ latitude, longitude, timezone, temperatureUnit = '
 
 export const HOURS_AHEAD = 12;
 
-const USER_AGENT = 'kitchen-sync (open-source wall display)';
+const USER_AGENT = 'ourglass (open-source wall display)';
 
 /** Validates and normalises an Open-Meteo response. Throws on an unexpected shape. */
 export function parseOpenMeteo(raw: unknown, unit: TemperatureUnit = 'F'): Weather {

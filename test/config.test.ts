@@ -53,22 +53,22 @@ describe('loadConfig', () => {
 describe('loadEnv', () => {
   it('warns when .env is readable by other users', async () => {
     if (process.platform === 'win32') return;
-    const dir = await mkdtemp(path.join(tmpdir(), 'kitchen-sync-env-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'ourglass-env-'));
     const file = path.join(dir, '.env');
     try {
-      await writeFile(file, 'KITCHEN_SYNC_TEST_VALUE=1\n');
+      await writeFile(file, 'OURGLASS_TEST_VALUE=1\n');
       const warnings: string[] = [];
       await chmod(file, 0o644);
       loadEnv(file, (m) => warnings.push(m));
       expect(warnings[0]).toMatch(/chmod 600/);
-      expect(process.env.KITCHEN_SYNC_TEST_VALUE).toBe('1');
+      expect(process.env.OURGLASS_TEST_VALUE).toBe('1');
 
       warnings.length = 0;
       await chmod(file, 0o600);
       loadEnv(file, (m) => warnings.push(m));
       expect(warnings).toEqual([]);
     } finally {
-      delete process.env.KITCHEN_SYNC_TEST_VALUE;
+      delete process.env.OURGLASS_TEST_VALUE;
       await rm(dir, { recursive: true, force: true });
     }
   });

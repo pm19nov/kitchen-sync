@@ -33,14 +33,14 @@ sudo raspi-config nonint do_boot_behaviour B4   # desktop, automatic login
 sudo raspi-config nonint do_blanking 1          # disable screen blanking
 ```
 
-## 2. Install Node.js 22 and Kitchen Sync
+## 2. Install Node.js 22 and Ourglass
 
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt-get install -y nodejs git
 
-git clone https://github.com/pm19nov/kitchen-sync.git ~/kitchen-sync
-cd ~/kitchen-sync
+git clone https://github.com/pm19nov/ourglass.git ~/ourglass
+cd ~/ourglass
 npm ci
 npm run build
 cp .env.example .env && chmod 600 .env
@@ -59,9 +59,9 @@ sudo reboot
 
 | Service | What it does |
 |---|---|
-| `kitchen-sync` | The server: Node, with a heap cap of 256 MB and a hard memory limit of 600 MB, running at lower priority than the browser. |
-| `kitchen-sync-kiosk` | Chromium in kiosk mode. It waits until the server answers, so it never shows a "can't connect" page. |
-| `kitchen-sync-watchdog` | Restarts the server or the browser when they are running but no longer working. |
+| `ourglass` | The server: Node, with a heap cap of 256 MB and a hard memory limit of 600 MB, running at lower priority than the browser. |
+| `ourglass-kiosk` | Chromium in kiosk mode. It waits until the server answers, so it never shows a "can't connect" page. |
+| `ourglass-watchdog` | Restarts the server or the browser when they are running but no longer working. |
 
 `--system` (needs sudo) also does three things:
 - installs a colour-emoji font, without which event emoji show as boxes;
@@ -88,17 +88,17 @@ Restarts are always at least 2 minutes apart, so a slow boot can't turn into a r
 ## Everyday commands
 
 ```bash
-systemctl --user status kitchen-sync kitchen-sync-kiosk kitchen-sync-watchdog
-journalctl --user -u kitchen-sync -f            # server logs
-journalctl --user -u kitchen-sync-watchdog -f   # what the watchdog decided and why
+systemctl --user status ourglass ourglass-kiosk ourglass-watchdog
+journalctl --user -u ourglass -f            # server logs
+journalctl --user -u ourglass-watchdog -f   # what the watchdog decided and why
 curl -s localhost:8787/api/health | python3 -m json.tool
-systemctl --user restart kitchen-sync           # after editing .env
+systemctl --user restart ourglass           # after editing .env
 ```
 
 ### Updating
 
 ```bash
-cd ~/kitchen-sync && git pull && npm ci && npm run build && systemctl --user restart kitchen-sync
+cd ~/ourglass && git pull && npm ci && npm run build && systemctl --user restart ourglass
 ```
 
 The display reloads itself when the server comes back.
@@ -130,8 +130,8 @@ Turning those CEC presses into key presses for the page is a planned feature; co
 
 | Symptom | Check |
 |---|---|
-| Black screen after boot | `systemctl --user status kitchen-sync-kiosk`. Make sure automatic desktop login is on (step 1). |
-| "Invalid configuration" in the journal | `journalctl --user -u kitchen-sync -n 30` shows exactly which setting to fix. |
+| Black screen after boot | `systemctl --user status ourglass-kiosk`. Make sure automatic desktop login is on (step 1). |
+| "Invalid configuration" in the journal | `journalctl --user -u ourglass -n 30` shows exactly which setting to fix. |
 | Emoji show as boxes | `sudo apt install fonts-noto-color-emoji`, then restart the kiosk. |
 | Photos don't appear | `curl -s localhost:8787/api/health` → the `photos` source's `lastError`. For iCloud, check that Public Website is still on. |
 | Screen goes blank after a while | Run `sudo raspi-config nonint do_blanking 1` and reboot. |

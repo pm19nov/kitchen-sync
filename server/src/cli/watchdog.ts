@@ -5,7 +5,7 @@
  *   node dist/node/server/src/cli/watchdog.js            act (systemctl --user restart …)
  *   node dist/node/server/src/cli/watchdog.js --dry-run  only log what it would do (for testing on a Mac)
  *
- * Env (also read from .env): PORT (default 8787), WATCHDOG_SERVER_UNIT (kitchen-sync.service), WATCHDOG_KIOSK_UNIT (kitchen-sync-kiosk.service).
+ * Env (also read from .env): PORT (default 8787), WATCHDOG_SERVER_UNIT (ourglass.service), WATCHDOG_KIOSK_UNIT (ourglass-kiosk.service).
  */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -19,8 +19,8 @@ const run = promisify(execFile);
 const dryRun = process.argv.includes('--dry-run');
 const port = Number(process.env.PORT ?? 8787);
 const units = {
-  'restart-server': process.env.WATCHDOG_SERVER_UNIT ?? 'kitchen-sync.service',
-  'restart-kiosk': process.env.WATCHDOG_KIOSK_UNIT ?? 'kitchen-sync-kiosk.service',
+  'restart-server': process.env.WATCHDOG_SERVER_UNIT ?? 'ourglass.service',
+  'restart-kiosk': process.env.WATCHDOG_KIOSK_UNIT ?? 'ourglass-kiosk.service',
 } as const;
 const CHECK_EVERY_MS = 15_000;
 

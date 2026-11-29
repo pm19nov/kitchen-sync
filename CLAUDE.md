@@ -1,4 +1,4 @@
-# Kitchen Sync
+# Ourglass
 
 A calm family wall display: a Raspberry Pi drives a TV through a Chromium kiosk at 1080p, with no touch screen.
 TypeScript throughout: a Fastify server (`server/`), shared pure logic (`shared/`) and a framework-free display (`web/`).

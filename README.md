@@ -1,6 +1,6 @@
-# Kitchen Sync
+# Ourglass
 
-**Keeps the whole household in sync, from the kitchen.** A calm, beautiful family calendar and photo frame for the TV on your wall.
+**Your family's time, on glass.** A calm, beautiful family calendar and photo frame for the TV you already own.
 It runs on a Raspberry Pi, reads your iCloud or Google calendars and a shared photo album, and keeps going on its own: offline-first, self-healing, and no subscription.
 
 ![Home screen: the time, the weather, what's next today, and the week at a glance, on dark glass over a photo](docs/screenshots/today.jpg)
@@ -16,7 +16,7 @@ It runs on a Raspberry Pi, reads your iCloud or Google calendars and a shared ph
 ## Why
 
 Wall calendars like Skylight are lovely but closed and subscription-based; MagicMirror² is open but looks like a grid of separate widgets.
-Kitchen Sync is one cohesive, glanceable design, read from across a room, that a $35–60 Raspberry Pi can draw smoothly. It is built to be left alone for months.
+Ourglass is one cohesive, glanceable design, read from across a room, that a $35–60 Raspberry Pi can draw smoothly. It is built to be left alone for months.
 
 ## Features
 
@@ -45,8 +45,8 @@ Kitchen Sync is one cohesive, glanceable design, read from across a room, that a
 You need **Node.js 22+**.
 
 ```bash
-git clone https://github.com/pm19nov/kitchen-sync.git
-cd kitchen-sync
+git clone https://github.com/pm19nov/ourglass.git
+cd ourglass
 cp .env.example .env && chmod 600 .env   # then set LATITUDE and LONGITUDE at least
 npm run app                              # builds, starts on :8787 and opens the display
 ```
@@ -75,9 +75,9 @@ To put it on a TV, follow **[docs/raspberry-pi.md](docs/raspberry-pi.md)**: abou
 ## FAQ
 
 **Is this a MagicMirror² module?**
-No, on purpose. MagicMirror² is a great platform for mirrors made of independent widgets. Kitchen Sync is a single full-screen composition whose panes share one photo backdrop, timing and motion, so it doesn't fit MagicMirror's module grid.
+No, on purpose. MagicMirror² is a great platform for mirrors made of independent widgets. Ourglass is a single full-screen composition whose panes share one photo backdrop, timing and motion, so it doesn't fit MagicMirror's module grid.
 It also runs in a plain Chromium kiosk rather than Electron, which leaves more headroom on a Pi.
-If you'd like Kitchen Sync's data inside MagicMirror, its JSON API (`/api/events`, `/api/weather`, `/api/photos`, `/api/system`) is documented in [architecture.md](docs/architecture.md); a small MagicMirror module could read it. Contributions welcome.
+If you'd like Ourglass's data inside MagicMirror, its JSON API (`/api/events`, `/api/weather`, `/api/photos`, `/api/system`) is documented in [architecture.md](docs/architecture.md); a small MagicMirror module could read it. Contributions welcome.
 
 **Does it need a touch screen?** No. It is designed to be read from across a room. Navigation is optional: arrow keys from a keyboard or remote. TV-remote support over HDMI-CEC depends on the TV; see the Pi guide.
 

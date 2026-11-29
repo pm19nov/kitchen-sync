@@ -9,7 +9,7 @@ You can expect an acknowledgement within a week.
 
 Never include your own secrets (album link, app-specific passwords, calendar links) in a report.
 
-## How Kitchen Sync handles secrets and personal data
+## How Ourglass handles secrets and personal data
 
 - **Secrets live only in `.env`**, which is gitignored. `npm install` enables a pre-commit hook that runs
   `scripts/check-secrets.mjs`. It blocks commits containing `.env` or `data/`, Apple app-specific passwords,

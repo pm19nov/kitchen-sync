@@ -13,7 +13,7 @@ let dir: string;
 let file: string;
 let clock: number;
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'kitchen-sync-cache-'));
+  dir = await mkdtemp(path.join(tmpdir(), 'ourglass-cache-'));
   file = path.join(dir, 'sub', 'value.json');
   clock = 1_000_000;
 });

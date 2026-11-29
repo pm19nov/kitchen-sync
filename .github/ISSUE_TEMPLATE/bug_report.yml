@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for reporting! **Never paste your `.env`, album link, calendar links or passwords.**
-        Logs: on a Pi, `journalctl --user -u kitchen-sync -n 200`. Check them for anything private before pasting.
+        Logs: on a Pi, `journalctl --user -u ourglass -n 200`. Check them for anything private before pasting.
   - type: textarea
     id: what
     attributes:
@@ -26,7 +26,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Kitchen Sync version or commit
+      label: Ourglass version or commit
   - type: textarea
     id: logs
     attributes:

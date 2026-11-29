@@ -1,6 +1,6 @@
 # Architecture
 
-Kitchen Sync is a small Node server and a framework-free web page, both written in TypeScript.
+Ourglass is a small Node server and a framework-free web page, both written in TypeScript.
 
 - **The server** fetches, validates and caches the data, processes the photos and watches the device.
 - **The page** draws the display and runs full-screen in Chromium.

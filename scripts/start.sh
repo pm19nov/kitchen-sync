@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start Kitchen Sync on a Mac.
+# Start Ourglass on a Mac.
 #
 #   ./scripts/start.sh            production build, served on :8787, opened in a Chrome app window
 #   ./scripts/start.sh --kiosk    same, but full-screen kiosk like the TV (quit with ⌘Q)
@@ -43,7 +43,7 @@ PORT="$(sed -n 's/^PORT=\([0-9]*\).*/\1/p' .env | tail -1)"
 PORT="${PORT:-8787}"
 
 if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-  fail "Port $PORT is already in use (is Kitchen Sync already running?). Stop it with: lsof -ti tcp:$PORT | xargs kill"
+  fail "Port $PORT is already in use (is Ourglass already running?). Stop it with: lsof -ti tcp:$PORT | xargs kill"
 fi
 
 if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then

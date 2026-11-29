@@ -1,5 +1,5 @@
 {
-  "name": "kitchen-sync",
+  "name": "ourglass",
   "version": "0.1.0",
   "private": true,
   "description": "A calm, beautiful wall calendar and photo frame for a TV: Raspberry Pi, iCloud/Google calendars, shared photo albums, weather. Offline-first and self-healing.",
@@ -19,10 +19,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pm19nov/kitchen-sync.git"
+    "url": "git+https://github.com/pm19nov/ourglass.git"
   },
-  "homepage": "https://github.com/pm19nov/kitchen-sync#readme",
-  "bugs": "https://github.com/pm19nov/kitchen-sync/issues",
+  "homepage": "https://github.com/pm19nov/ourglass#readme",
+  "bugs": "https://github.com/pm19nov/ourglass/issues",
   "type": "module",
   "engines": {
     "node": ">=22"

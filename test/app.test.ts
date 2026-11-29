@@ -8,7 +8,7 @@ import { loadConfig } from '../server/src/config.js';
 import type { StoredPhoto } from '../server/src/photos/library.js';
 import type { CalendarEvent, SystemStats, Weather } from '../shared/types.js';
 
-const dataDir = mkdtempSync(path.join(tmpdir(), 'kitchen-sync-app-'));
+const dataDir = mkdtempSync(path.join(tmpdir(), 'ourglass-app-'));
 const config = loadConfig({ LATITUDE: '40.71', LONGITUDE: '-74.01', STATIC_DIR: '/nonexistent', DATA_DIR: dataDir });
 const stored: StoredPhoto = {
   id: 'ABC-123',

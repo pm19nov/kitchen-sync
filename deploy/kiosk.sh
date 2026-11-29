@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch Chromium full screen on the display, once the server answers. Run by kitchen-sync-kiosk.service.
+# Launch Chromium full screen on the display, once the server answers. Run by ourglass-kiosk.service.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT="$(sed -n 's/^PORT=\([0-9]*\).*/\1/p' "$ROOT/.env" 2>/dev/null | tail -1)"
@@ -11,7 +11,7 @@ for _ in $(seq 1 120); do
   sleep 0.5
 done
 
-PROFILE="$HOME/.cache/kitchen-sync-chromium"
+PROFILE="$HOME/.cache/ourglass-chromium"
 # After a crash or power cut, clear Chromium's "restore pages?" state so it never shows a bubble.
 sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' \
   "$PROFILE/Default/Preferences" 2>/dev/null || true

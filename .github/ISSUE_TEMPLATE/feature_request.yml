@@ -12,4 +12,4 @@ body:
     id: idea
     attributes:
       label: How might it look or work?
-      description: Kitchen Sync aims for minimal text and calm motion that a Raspberry Pi can draw smoothly.
+      description: Ourglass aims for minimal text and calm motion that a Raspberry Pi can draw smoothly.

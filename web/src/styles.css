@@ -1,5 +1,5 @@
 /*
- * Kitchen Sync display: dark glass over the family photos. 1920×1080, read from across a kitchen.
+ * Ourglass display: dark glass over the family photos. 1920×1080, read from across a kitchen.
  * Pi-friendly: no backdrop-filter (the glass shows an aligned, pre-blurred copy of the photo);
  * only opacity and transform are animated.
  */

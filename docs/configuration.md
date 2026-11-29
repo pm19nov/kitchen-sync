@@ -11,7 +11,7 @@ cp .env.example .env && chmod 600 .env
 with code 78. On a Pi, systemd doesn't restart it after that code, so the journal shows the message rather than a
 restart loop.
 
-After changing `.env`, restart the server: `systemctl --user restart kitchen-sync` on a Pi, or Ctrl-C and
+After changing `.env`, restart the server: `systemctl --user restart ourglass` on a Pi, or Ctrl-C and
 `npm run app`. The display notices the restart and reloads itself.
 
 ## Required
@@ -53,7 +53,7 @@ It lists every calendar and how it will be shown, or why a link fails.
 ### iCloud (CalDAV)
 
 1. Go to [account.apple.com](https://account.apple.com) → **Sign-In and Security** → **App-Specific Passwords**, and
-   create one called "kitchen-sync". Kitchen Sync refuses anything that isn't in the app-specific format
+   create one called "ourglass". Ourglass refuses anything that isn't in the app-specific format
    (`xxxx-xxxx-xxxx-xxxx`), so your real Apple password can never end up in `.env`.
 2. Add the account to `.env`. The second person is optional:
 

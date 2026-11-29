@@ -1,6 +1,6 @@
-# The Kitchen Sync server (systemd user service). A template: deploy/install.sh fills in @ROOT@ and @NODE@.
+# The Ourglass server (systemd user service). A template: deploy/install.sh fills in @ROOT@ and @NODE@.
 [Unit]
-Description=Kitchen Sync server
+Description=Ourglass server
 After=network-online.target
 Wants=network-online.target
 # Never give up restarting (the default stops after 5 quick failures).

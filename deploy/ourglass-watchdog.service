@@ -1,7 +1,7 @@
 # Restarts the server or the browser when they are running but no longer working (see server/src/watchdog.ts).
 [Unit]
-Description=Kitchen Sync watchdog
-After=kitchen-sync.service
+Description=Ourglass watchdog
+After=ourglass.service
 StartLimitIntervalSec=0
 
 [Service]

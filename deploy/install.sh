@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install Kitchen Sync on a Raspberry Pi (Raspberry Pi OS Bookworm or later, desktop with auto-login).
-# Run from the project folder (anywhere, e.g. ~/kitchen-sync) after `npm ci && npm run build` and creating .env.
+# Install Ourglass on a Raspberry Pi (Raspberry Pi OS Bookworm or later, desktop with auto-login).
+# Run from the project folder (anywhere, e.g. ~/ourglass) after `npm ci && npm run build` and creating .env.
 #
 #   ./deploy/install.sh            user services (server, kiosk, watchdog) + desktop autostart
 #   ./deploy/install.sh --system   also (needs sudo): emoji font, hardware watchdog, logs in RAM
@@ -21,19 +21,19 @@ chmod 600 .env
 
 UNIT_DIR="$HOME/.config/systemd/user"
 mkdir -p "$UNIT_DIR" "$HOME/.config/labwc"
-for unit in kitchen-sync.service kitchen-sync-kiosk.service kitchen-sync-watchdog.service; do
+for unit in ourglass.service ourglass-kiosk.service ourglass-watchdog.service; do
   # The unit files are templates: fill in where the project and Node actually are.
   sed -e "s|@ROOT@|$ROOT|g" -e "s|@NODE@|$NODE|g" "deploy/$unit" > "$UNIT_DIR/$unit"
 done
 systemctl --user daemon-reload
-systemctl --user enable --now kitchen-sync.service kitchen-sync-watchdog.service
+systemctl --user enable --now ourglass.service ourglass-watchdog.service
 
 # The kiosk needs the desktop session (Wayland), so the session starts it (labwc autostart), not boot.
 AUTOSTART="$HOME/.config/labwc/autostart"
-grep -q kitchen-sync-kiosk "$AUTOSTART" 2>/dev/null || cat deploy/labwc-autostart >> "$AUTOSTART"
+grep -q ourglass-kiosk "$AUTOSTART" 2>/dev/null || cat deploy/labwc-autostart >> "$AUTOSTART"
 # Keep user services running without anyone logged in on a terminal.
 loginctl enable-linger "$USER"
-echo "✓ Services installed for $ROOT. Reboot to start the display, or run: systemctl --user start kitchen-sync-kiosk"
+echo "✓ Services installed for $ROOT. Reboot to start the display, or run: systemctl --user start ourglass-kiosk"
 
 if [ "${1:-}" = "--system" ]; then
   sudo apt-get install -y fonts-noto-color-emoji
@@ -42,9 +42,9 @@ if [ "${1:-}" = "--system" ]; then
   [ -f "$CONFIG" ] || CONFIG=/boot/config.txt
   grep -q '^dtparam=watchdog=on' "$CONFIG" || echo 'dtparam=watchdog=on' | sudo tee -a "$CONFIG" >/dev/null
   sudo mkdir -p /etc/systemd/system.conf.d
-  printf '[Manager]\nRuntimeWatchdogSec=15s\nRebootWatchdogSec=2min\n' | sudo tee /etc/systemd/system.conf.d/kitchen-sync-watchdog.conf >/dev/null
+  printf '[Manager]\nRuntimeWatchdogSec=15s\nRebootWatchdogSec=2min\n' | sudo tee /etc/systemd/system.conf.d/ourglass-watchdog.conf >/dev/null
   # Logs in RAM (capped) instead of on the SD card.
   sudo mkdir -p /etc/systemd/journald.conf.d
-  printf '[Journal]\nStorage=volatile\nRuntimeMaxUse=64M\n' | sudo tee /etc/systemd/journald.conf.d/kitchen-sync.conf >/dev/null
+  printf '[Journal]\nStorage=volatile\nRuntimeMaxUse=64M\n' | sudo tee /etc/systemd/journald.conf.d/ourglass.conf >/dev/null
   echo "✓ Emoji font, hardware watchdog and RAM logging set up. Reboot to apply."
 fi

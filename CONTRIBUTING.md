@@ -5,7 +5,7 @@ Thanks for helping! Bug reports, presets for other traditions and calendars, tra
 ## Setup
 
 ```bash
-git clone https://github.com/pm19nov/kitchen-sync.git && cd kitchen-sync
+git clone https://github.com/pm19nov/ourglass.git && cd ourglass
 npm ci                      # also turns on the pre-commit secret check (.githooks/)
 cp .env.example .env && chmod 600 .env   # LATITUDE / LONGITUDE are enough; sample events are shown
 npm run dev                 # server on :8787 + live-reloading display on http://localhost:5173

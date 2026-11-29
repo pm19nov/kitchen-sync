@@ -12,7 +12,7 @@ import { ShuffleBag } from '../shared/shuffle.js';
 
 let dir: string;
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'kitchen-sync-photos-'));
+  dir = await mkdtemp(path.join(tmpdir(), 'ourglass-photos-'));
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
