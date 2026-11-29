@@ -105,6 +105,8 @@ export interface AlbumClient {
 }
 
 const URL_BATCH = 25;
+/** How long to wait for iCloud's album list and download links (slow for large albums). */
+export const ALBUM_REQUEST_TIMEOUT_MS = 60_000;
 
 export class ICloudAlbumClient implements AlbumClient {
   private host: string;
@@ -158,7 +160,8 @@ export class ICloudAlbumClient implements AlbumClient {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15_000),
+        // Apple answers slowly for big albums: measured 20 s for a 155-photo album (15 s timed out every time).
+        signal: AbortSignal.timeout(ALBUM_REQUEST_TIMEOUT_MS),
       });
       if (res.status === 330) {
         const redirect = ((await res.json()) as Record<string, unknown>)['X-Apple-MMe-Host'];
