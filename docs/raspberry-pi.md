@@ -81,7 +81,8 @@ With `--system` (the installer's default), it also:
 - keeps logs in RAM (64 MB), which saves wear on the SD card;
 - turns on the kernel's memory controller (Raspberry Pi kernels ship with it off), so the services' memory ceilings are enforced.
 
-The installer also sets the screen to **1080p** (saved in Raspberry Pi OS's display settings, so it holds across reboots). On a 4K TV, the Pi otherwise picks 4K at 30 Hz, which a Pi 4 can't animate smoothly.
+The installer also hides the mouse pointer (an invisible pointer theme; install with `OURGLASS_SHOW_CURSOR=1` to keep it)
+and sets the screen to **1080p** (saved in Raspberry Pi OS's display settings, so it holds across reboots). On a 4K TV, the Pi otherwise picks 4K at 30 Hz, which a Pi 4 can't animate smoothly.
 
 The project can live in any folder: the service files are filled in with its real path and Node's location.
 `./deploy/uninstall.sh` removes the services again.

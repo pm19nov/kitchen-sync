@@ -60,6 +60,37 @@ EOF
   echo "✓ Display set to 1080p"
 fi
 
+# No mouse pointer on the wall: the desktop draws one even with no mouse attached, on top of the display. An
+# invisible pointer theme hides it everywhere (the page itself already hides the pointer over Ourglass).
+# OURGLASS_SHOW_CURSOR=1 keeps the normal arrow.
+LABWC_ENV="$HOME/.config/labwc/environment"
+if [ "${OURGLASS_SHOW_CURSOR:-}" != 1 ]; then
+  python3 - "$HOME/.local/share/icons/ourglass-blank" <<'EOF'
+import os, struct, sys
+# An Xcursor file holding a single 1x1 fully transparent image (format: libXcursor's Xcursor(3)).
+IMAGE = 0xFFFD0002
+image = struct.pack('<9I', 36, IMAGE, 24, 1, 1, 1, 0, 0, 0) + struct.pack('<I', 0)
+blank = b'Xcur' + struct.pack('<3I', 16, 0x10000, 1) + struct.pack('<3I', IMAGE, 24, 16 + 12) + image
+theme = sys.argv[1]
+os.makedirs(f'{theme}/cursors', exist_ok=True)
+with open(f'{theme}/index.theme', 'w') as f:
+    f.write('[Icon Theme]\nName=Ourglass blank\nComment=Invisible pointer for the Ourglass wall display\n')
+with open(f'{theme}/cursors/default', 'wb') as f:
+    f.write(blank)
+names = ('left_ptr arrow top_left_arrow pointer hand1 hand2 pointing_hand text xterm ibeam wait watch progress '
+         'left_ptr_watch half-busy crosshair cross grab grabbing move fleur all-scroll not-allowed help '
+         'col-resize row-resize ns-resize ew-resize nesw-resize nwse-resize n-resize s-resize e-resize w-resize '
+         'ne-resize nw-resize se-resize sw-resize sb_h_double_arrow sb_v_double_arrow context-menu copy alias cell')
+for name in names.split():
+    path = f'{theme}/cursors/{name}'
+    if not os.path.lexists(path):
+        os.symlink('default', path)
+EOF
+  mkdir -p "$(dirname "$LABWC_ENV")"
+  grep -q '^XCURSOR_THEME=ourglass-blank' "$LABWC_ENV" 2>/dev/null || printf '# Ourglass: invisible pointer (remove these lines for the normal arrow)\nXCURSOR_THEME=ourglass-blank\n' >>"$LABWC_ENV"
+  echo "✓ Mouse pointer hidden (after the next restart)"
+fi
+
 # Keep user services running without anyone logged in on a terminal.
 loginctl enable-linger "$USER"
 echo "✓ Services installed for $ROOT. Reboot to start the display, or run: systemctl --user start ourglass-kiosk"

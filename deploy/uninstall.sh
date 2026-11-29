@@ -8,4 +8,7 @@ rm -f "$UNIT_DIR"/ourglass.service "$UNIT_DIR"/ourglass-kiosk.service "$UNIT_DIR
 systemctl --user daemon-reload
 AUTOSTART="$HOME/.config/labwc/autostart"
 [ -f "$AUTOSTART" ] && sed -i '/ourglass/d; /import-environment WAYLAND_DISPLAY/d' "$AUTOSTART"
-echo "✓ Ourglass services removed."
+ENV_FILE="$HOME/.config/labwc/environment"
+[ -f "$ENV_FILE" ] && sed -i '/ourglass-blank/d; /Ourglass: invisible pointer/d' "$ENV_FILE"
+rm -rf "$HOME/.local/share/icons/ourglass-blank"
+echo "✓ Ourglass services removed (the mouse pointer is back after the next restart)."

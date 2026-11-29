@@ -90,6 +90,8 @@ jobs:
           ! grep -q '@[A-Z_]*@' ~/.config/systemd/user/*.service
           grep -qE '^MemoryMax=[0-9]+M$' ~/.config/systemd/user/ourglass-kiosk.service
           grep -q 'output HDMI-A-1 enable mode 1920x1080@60.000' ~/.config/kanshi/config
+          grep -q '^XCURSOR_THEME=ourglass-blank' ~/.config/labwc/environment
+          test "$(head -c 4 ~/.local/share/icons/ourglass-blank/cursors/left_ptr)" = Xcur
           grep -q ourglass-kiosk ~/.config/labwc/autostart
           grep -q "enable --now ourglass.service ourglass-watchdog.service" ~/stubs.log
       - name: Update (run again)
