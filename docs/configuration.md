@@ -171,8 +171,8 @@ disappear from the screen.
 | `VIEW_ROTATION` | `today:3, week:1, month:1, ambient:1` | Screens shown in turn, each for its minutes, in a loop counted from midnight. `today:1` on its own stops the rotation. |
 | `VIEW_WEEK_HOURS` | *(empty)* | Keep the Week screen on during these hours, e.g. `05:00-10:00`. |
 
-Between 10 PM and 5 AM, only the dimmed Home screen is shown. ← and → switch screens for 5 minutes; Esc goes back to the
-schedule.
+Between 10 PM and 5 AM, only the dimmed Home screen is shown. ← and → switch screens for 5 minutes; ↓ and ↑ page the
+Month screen through the next 6 months (↓ from any screen opens next month; a future month goes back after 2 minutes); Esc goes back to the schedule.
 
 ## Server
 

@@ -40,15 +40,16 @@ describe('classify', () => {
 });
 
 describe('calendarWindow', () => {
-  it('covers the whole month grid for either week start (Mon Oct 26 – Sun Dec 6) as well as the week ahead', () => {
+  it('starts at the month grid for either week start (Mon Oct 26), and runs through the grid 6 months ahead', () => {
     const { start, end } = calendarWindow(NOW, NY);
     expect(start.toISOString()).toBe('2026-10-26T04:00:00.000Z'); // midnight EDT, before the clocks fell back
-    expect(end.toISOString()).toBe('2026-12-07T05:00:00.000Z');
+    // May 2027's grid ends Sun Jun 6 (Sunday-first) or Mon Jun 7 (Monday-first); midnight EDT.
+    expect(end.toISOString()).toBe('2027-06-07T04:00:00.000Z');
   });
 
-  it('reaches a week past the month end late in the month', () => {
-    const { end } = calendarWindow(new Date('2026-11-29T15:00:00Z'), NY);
-    expect(end.toISOString()).toBe('2026-12-07T05:00:00.000Z');
+  it('moves along with the month', () => {
+    const { end } = calendarWindow(new Date('2026-12-01T15:00:00Z'), NY);
+    expect(end.toISOString()).toBe('2027-07-05T04:00:00.000Z'); // June 2027's grids end Jul 4 / Jul 5
   });
 });
 

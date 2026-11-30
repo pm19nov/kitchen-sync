@@ -1,4 +1,5 @@
 /** Decides which screen to show. Pure, so the schedule is tested without a browser. */
+import { MONTHS_AHEAD } from './calendarGrid.js';
 import { zonedParts } from './time.js';
 import type { ViewName, ViewSchedule } from './types.js';
 
@@ -6,10 +7,14 @@ export const VIEW_ORDER: readonly ViewName[] = ['today', 'week', 'month', 'ambie
 
 /** How long a view picked by hand (keyboard, later the TV remote) stays before the schedule resumes. */
 export const MANUAL_HOLD_MS = 5 * 60_000;
+/** A future month goes back sooner: left up, it is easily misread as this month's schedule. */
+export const FUTURE_MONTH_HOLD_MS = 2 * 60_000;
 
 export interface ManualChoice {
   view: ViewName;
   until: number;
+  /** Month screen only: months after the current one (0 = this month), paged with ▲ ▼. */
+  monthOffset?: number;
 }
 
 export function scheduledView(now: Date, timeZone: string, schedule: ViewSchedule): ViewName {
@@ -66,4 +71,22 @@ export function parseHoursRange(value: string): { from: number; to: number } | n
   const to = Number(m[3]) * 60 + Number(m[4]);
   if (from >= to || to > 24 * 60 || Number(m[2]) > 59 || Number(m[4]) > 59) throw new Error(`invalid range "${value}"`);
   return { from, to };
+}
+
+/**
+ * ▲ ▼ page the month screen. On the month screen they step a month back or ahead (this month to MONTHS_AHEAD);
+ * from any other screen ▼ opens next month and ▲ this month. A future month holds for 2 minutes after the last press,
+ * this month for 5. A pinned view (?view=) stays pinned.
+ */
+export function stepMonth(shown: ViewName, manual: ManualChoice | null, direction: 1 | -1, nowMs: number): ManualChoice {
+  const active = manual !== null && nowMs < manual.until;
+  const from = shown === 'month' ? (active && manual.view === 'month' ? (manual.monthOffset ?? 0) : 0) : direction === 1 ? 0 : 1;
+  const monthOffset = Math.min(MONTHS_AHEAD, Math.max(0, from + direction));
+  const hold = monthOffset > 0 ? FUTURE_MONTH_HOLD_MS : MANUAL_HOLD_MS;
+  return { view: 'month', monthOffset, until: active && manual.until === Number.POSITIVE_INFINITY ? manual.until : nowMs + hold };
+}
+
+/** The month screen's page: the hand-picked one while it holds, else this month. */
+export function monthOffsetOf(manual: ManualChoice | null, nowMs: number): number {
+  return manual && manual.view === 'month' && nowMs < manual.until ? (manual.monthOffset ?? 0) : 0;
 }
