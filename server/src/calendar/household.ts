@@ -11,7 +11,7 @@ import type { CalendarClient } from './caldav.js';
 import { expandCalendarData } from './ics.js';
 
 export interface CalendarAccount {
-  person: Exclude<Person, 'family'>;
+  person: 'you' | 'partner';
   client: CalendarClient;
 }
 
@@ -20,6 +20,8 @@ export interface CalendarRules {
   hidden: readonly string[];
   /** Calendar names to colour as family (case-insensitive), e.g. "Family". */
   family: readonly string[];
+  /** Calendar names to colour as the kids' (case-insensitive), e.g. "Kids". */
+  kids?: readonly string[];
   /** Calendar names holding the meal plan (case-insensitive), e.g. "Meals". */
   meals?: readonly string[];
 }
@@ -34,9 +36,10 @@ export interface CalendarChoice {
 
 const norm = (s: string) => s.trim().toLowerCase();
 
-export function classify(name: string, owner: Exclude<Person, 'family'>, rules: CalendarRules): CalendarRole {
+export function classify(name: string, owner: 'you' | 'partner', rules: CalendarRules): CalendarRole {
   if (rules.hidden.some((h) => norm(h) === norm(name))) return 'hidden';
   if (rules.meals?.some((m) => norm(m) === norm(name))) return 'meals';
+  if (rules.kids?.some((k) => norm(k) === norm(name))) return 'kids';
   if (rules.family.some((f) => norm(f) === norm(name))) return 'family';
   return owner;
 }
@@ -116,7 +119,7 @@ export const calendarEventsSchema: z.ZodType<CalendarEvent[]> = z.array(
   z.object({
     id: z.string(),
     title: z.string(),
-    person: z.enum(['you', 'partner', 'family']),
+    person: z.enum(['you', 'partner', 'kids', 'family']),
     allDay: z.boolean(),
     start: z.string(),
     end: z.string(),

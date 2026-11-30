@@ -27,7 +27,7 @@ const atHour = Number(/^(?:\d{4}-\d{2}-\d{2}T)?(\d{1,2}):\d{2}$/.exec(query.get(
 const config: DisplayConfig = {
   timezone: tz,
   locationName: city === 'UTC' ? '' : city,
-  people: { you: { name: 'You' }, partner: { name: 'Partner' }, family: { name: 'Family' } },
+  people: { you: { name: 'You' }, partner: { name: 'Partner' }, kids: { name: 'Kids' }, family: { name: 'Family' } },
   photoIntervalSeconds: 10,
   views: {
     week: null,

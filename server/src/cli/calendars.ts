@@ -15,7 +15,7 @@ import { loadEnv } from '../env.js';
 loadEnv();
 
 const config = loadConfig();
-const { accounts, serverUrl, hidden, family, meals, feeds } = config.calendar;
+const { accounts, serverUrl, hidden, family, kids, meals, feeds } = config.calendar;
 const names = config.names;
 let failed = false;
 
@@ -28,7 +28,7 @@ if (accounts.length > 0) {
   try {
     const rows = await listHouseholdCalendars(
       accounts.map((a) => ({ person: a.person, client: new CalDavClient(a.username, a.password, serverUrl) })),
-      { hidden, family, meals },
+      { hidden, family, kids, meals },
     );
     for (const who of ['you', 'partner'] as const) {
       const mine = rows.filter((r) => r.account === who);
@@ -39,7 +39,7 @@ if (accounts.length > 0) {
         console.log(`  ${r.name.padEnd(32)} ${how}`);
       }
     }
-    console.log('  (change with CALENDARS_HIDE, CALENDARS_FAMILY and CALENDARS_MEALS in .env)');
+    console.log('  (change with CALENDARS_HIDE, CALENDARS_FAMILY, CALENDARS_KIDS and CALENDARS_MEALS in .env)');
   } catch (err) {
     failed = true;
     console.error(`\niCloud: ${err instanceof Error ? err.message : err}`);

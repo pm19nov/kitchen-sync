@@ -75,7 +75,7 @@ for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
 const MINUTE = 60_000;
 
 function calendarSources(): CachedSource<CalendarEvent[]>[] {
-  const { accounts, serverUrl, hidden, family, meals, feeds } = config.calendar;
+  const { accounts, serverUrl, hidden, family, kids, meals, feeds } = config.calendar;
   const log = (msg: string, err: unknown) => app.log.warn({ err }, msg);
   const feedSources = feeds.map(
     (feed) =>
@@ -111,7 +111,7 @@ function calendarSources(): CachedSource<CalendarEvent[]>[] {
       file: path.join(config.dataDir, 'cache', 'calendar.json'),
       ttlMs: 5 * MINUTE,
       retryAfterMs: 2 * MINUTE,
-      fetch: () => fetchHouseholdEvents(clients, { hidden, family, meals }, new Date(), config.timezone, log),
+      fetch: () => fetchHouseholdEvents(clients, { hidden, family, kids, meals }, new Date(), config.timezone, log),
       parse: (raw) => calendarEventsSchema.parse(raw),
       onError: log,
     }),

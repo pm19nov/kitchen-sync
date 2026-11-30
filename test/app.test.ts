@@ -100,7 +100,7 @@ describe('API', () => {
     expect(displayConfig).toEqual({
       timezone: 'America/New_York',
       locationName: '',
-      people: { you: { name: 'You' }, partner: { name: 'Partner' }, family: { name: 'Family' } },
+      people: { you: { name: 'You' }, partner: { name: 'Partner' }, kids: { name: 'Kids' }, family: { name: 'Family' } },
       photoIntervalSeconds: 30,
       views: {
         week: null,

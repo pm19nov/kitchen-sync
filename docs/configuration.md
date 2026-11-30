@@ -55,11 +55,12 @@ restart at night (the 3:30 AM refresh) leaves it dark.
 
 ## People
 
-Events are coloured by person: **you** (blue), **partner** (orange) and **family** (white).
+Events are coloured by person: **you** (blue), **partner** (orange), **kids** (green) and **family** (white).
+The kids' colour is for the children's calendars: daycare, school, their doctor visits.
 
 | Setting | Default |
 |---|---|
-| `NAME_YOU`, `NAME_PARTNER`, `NAME_FAMILY` | `You`, `Partner`, `Family` |
+| `NAME_YOU`, `NAME_PARTNER`, `NAME_KIDS`, `NAME_FAMILY` | `You`, `Partner`, `Kids`, `Family` |
 
 ## Calendars
 
@@ -92,17 +93,18 @@ It lists every calendar and how it will be shown, or why a link fails.
 |---|---|
 | `CALENDARS_HIDE` | Calendars to leave out, e.g. `Work, Birthdays`. |
 | `CALENDARS_FAMILY` | Shared calendars to colour as family, e.g. `Family, Home`. |
+| `CALENDARS_KIDS` | Calendars to colour as the kids', e.g. a shared `Kids` calendar for doctor visits. |
 | `CALENDARS_MEALS` | A meal-plan calendar. Its events appear as a 🍽️ Breakfast/Lunch/Dinner row on the Home screen, not as events. |
 
 A calendar shared between both accounts is shown once, coloured as family. iCloud is refreshed every 5 minutes.
 
 ### Calendar links (Google, school, clubs, Outlook…)
 
-Add one variable per link. The calendar's name comes from the variable name. The value is `person|link`; if you
-leave out the person, it is `family`.
+Add one variable per link. The calendar's name comes from the variable name. The value is `person|link`, where the
+person is `you`, `partner`, `kids`, `family` or `meals`; if you leave it out, it is `family`.
 
 ```ini
-CALENDAR_FEED_DAYCARE="family|https://calendar.google.com/calendar/ical/.../basic.ics"
+CALENDAR_FEED_DAYCARE="kids|https://calendar.google.com/calendar/ical/.../basic.ics"
 CALENDAR_FEED_SWIM_CLASS="webcal://example.com/swim.ics"
 CALENDAR_FEED_DINNERS="meals|https://example.com/meal-plan.ics"
 ```
@@ -110,6 +112,23 @@ CALENDAR_FEED_DINNERS="meals|https://example.com/meal-plan.ics"
 - **Keep the double quotes.** In `.env`, an unquoted `#` starts a comment and silently cuts the link short.
 - **Google Calendar:** in the calendar's **Settings** → **Integrate calendar**, copy the **Secret address in iCal
   format**, or the public address. A secret address is a password: keep it in `.env` only.
+- **Only have an embed link?** A school website's `calendar.google.com/calendar/embed?src=ID&…` is a public calendar.
+  Its link is `https://calendar.google.com/calendar/ical/ID/public/basic.ics`, with the ID exactly as in `src=`
+  (`%40` for `@`). An embed can list several `src=` calendars; add the ones you want.
+- **Skip the noise:** a school calendar is written for every class. `CALENDAR_SKIP_<NAME>` hides events whose title
+  contains any of its comma-separated words or phrases. Matching is by whole words in any case, so `class` hides
+  "Piano Class" but not "Classes Resume". New events still come through, so nothing important is missed:
+
+  ```ini
+  CALENDAR_SKIP_DAYCARE="birthday, weekly, soccer, open house"
+  ```
+
+  `CALENDAR_KEEP_<NAME>` lists words that always show, even when a skip word matches. With `closed` kept,
+  "School Closed/Happy Birthday America" still shows although `birthday` is skipped:
+
+  ```ini
+  CALENDAR_KEEP_DAYCARE="closed, closing"
+  ```
 - **Failures are contained:** each link is cached and refreshed separately, every 15 minutes. If one link is down,
   the display shows "Offline" but keeps showing everything else.
 

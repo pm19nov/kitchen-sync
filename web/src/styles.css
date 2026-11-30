@@ -7,6 +7,7 @@
   --sans: 'Inter', -apple-system, system-ui, sans-serif;
   --you: #6aa7ff;
   --partner: #ffab5e;
+  --kids: #7ee0b2;
   --family: #e4e7ee;
   --festival: #ffc25a;
   --spring: cubic-bezier(0.2, 1.45, 0.35, 1);
@@ -43,6 +44,9 @@ body {
 }
 .tone-partner {
   --tone: var(--partner);
+}
+.tone-kids {
+  --tone: var(--kids);
 }
 .tone-family {
   --tone: var(--family);
