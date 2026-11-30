@@ -2,6 +2,15 @@
 import type { WeekStart } from './types.js';
 import { addDays, weekday } from './time.js';
 
+/** How many months past this one the month screen can page to (▼ on the remote); the server fetches that far. */
+export const MONTHS_AHEAD = 6;
+
+/** The first day of the month `count` months after (or before) the month of `key`: ("2026-11-29", 1) → "2026-12-01". */
+export function shiftMonth(key: string, count: number): string {
+  const total = Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1 + count;
+  return `${String(Math.floor(total / 12)).padStart(4, '0')}-${String((total % 12) + 1).padStart(2, '0')}-01`;
+}
+
 /** Today and the following days, e.g. 7 keys for a rolling week. */
 export function rollingDays(todayKey: string, count = 7): string[] {
   return Array.from({ length: count }, (_, i) => addDays(todayKey, i));

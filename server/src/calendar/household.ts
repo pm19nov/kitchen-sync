@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import type { CalendarEvent, Person } from '../../../shared/types.js';
-import { monthGrid } from '../../../shared/calendarGrid.js';
+import { MONTHS_AHEAD, monthGrid, shiftMonth } from '../../../shared/calendarGrid.js';
 import { addDays, dateKey, startOfDay } from '../../../shared/time.js';
 import type { CalendarClient } from './caldav.js';
 import { expandCalendarData } from './ics.js';
@@ -45,12 +45,14 @@ export function classify(name: string, owner: 'you' | 'partner', rules: Calendar
 }
 
 /**
- * The window the display needs: yesterday through a week ahead, and the whole month grid (month view), for
- * either week start (a few extra days, so the server needn't know which one the display uses).
+ * The window the display needs: yesterday through a week ahead, and the month grids from this month through
+ * MONTHS_AHEAD months ahead (the month screen pages forward), for either week start (a few extra days, so the
+ * server needn't know which one the display uses).
  */
 export function calendarWindow(now: Date, timezone: string): { start: Date; end: Date } {
   const today = dateKey(now, timezone);
-  const grids = [monthGrid(today, 0), monthGrid(today, 1)];
+  const last = shiftMonth(today, MONTHS_AHEAD);
+  const grids = [monthGrid(today, 0), monthGrid(today, 1), monthGrid(last, 0), monthGrid(last, 1)];
   const from = [addDays(today, -1), ...grids.map((g) => g.start)].sort()[0]!;
   const to = [addDays(today, 8), ...grids.map((g) => g.end)].sort().at(-1)!;
   return { start: startOfDay(from, timezone), end: startOfDay(to, timezone) };

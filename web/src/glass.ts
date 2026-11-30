@@ -15,12 +15,12 @@
 import { type AgendaItem, daysWithEvents, mealsOn } from '../../shared/agenda.js';
 import { eventEmoji, isCelebration } from '../../shared/emoji.js';
 import { formatIn, isFestival, weekGlance } from '../../shared/brief.js';
-import { monthGrid, rollingDays, weekdayOrder } from '../../shared/calendarGrid.js';
+import { MONTHS_AHEAD, monthGrid, rollingDays, shiftMonth, weekdayOrder } from '../../shared/calendarGrid.js';
 import { formatClock, formatTemp } from '../../shared/format.js';
 import { addDays } from '../../shared/time.js';
 import { formatDeviceTemp, type Level, systemLevels } from '../../shared/system.js';
 import type { Photo, SystemStats, SystemStatsMode, TemperatureUnit, ViewName } from '../../shared/types.js';
-import { currentView, MANUAL_HOLD_MS, type ManualChoice, stepView, VIEW_ORDER } from '../../shared/views.js';
+import { currentView, MANUAL_HOLD_MS, type ManualChoice, monthOffsetOf, stepMonth, stepView, VIEW_ORDER } from '../../shared/views.js';
 import { h } from './dom.js';
 import { describeWeather, locationArrow, weatherIcon } from './icons.js';
 import { type Backdrop, backdropFor, Fader, shortTime, toneClass } from './fader.js';
@@ -143,7 +143,7 @@ export function createDisplay(): Display {
     }),
     month: scene([monthMini, month], (ctx) => {
       monthMini.content.replaceChildren(...renderMini(ctx));
-      month.content.replaceChildren(...renderMonth(ctx));
+      month.content.replaceChildren(...renderMonth(ctx, monthOffsetOf(manual, ctx.now.getTime())));
     }),
     ambient: scene([ambientMini], (ctx) => ambientMini.content.replaceChildren(...renderMini(ctx))),
   };
@@ -231,11 +231,14 @@ export function createDisplay(): Display {
     refreshStats();
   }
 
-  // ◀ ▶ (the TV remote sends the same keys) step through the scenes; Esc returns to the schedule.
+  // ◀ ▶ (the TV remote sends the same keys) step through the scenes; ▲ ▼ page the month screen through the coming
+  // months; Esc returns to the schedule.
   window.addEventListener('keydown', (e) => {
     if (!last) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       manual = { view: stepView(shown ?? 'today', e.key === 'ArrowRight' ? 1 : -1), until: last.now.getTime() + MANUAL_HOLD_MS };
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      manual = stepMonth(shown ?? 'today', manual, e.key === 'ArrowDown' ? 1 : -1, last.now.getTime());
     } else if (e.key === 'Escape') {
       manual = null;
     } else {
@@ -429,17 +432,29 @@ function renderWeek(ctx: Ctx): Node[] {
 
 // ---------- month ----------
 
-function renderMonth(ctx: Ctx): Node[] {
+function renderMonth(ctx: Ctx, offset = 0): Node[] {
   const todayKey = ctx.agenda.todayKey;
   const weekStart = ctx.config.weekStart ?? 0;
-  const grid = monthGrid(todayKey, weekStart);
+  const grid = monthGrid(offset ? shiftMonth(todayKey, offset) : todayKey, weekStart);
   const keys = grid.weeks.flat();
   const byDay = new Map(daysWithEvents(ctx.events, keys, ctx.tz, ctx.now).map((d) => [d.key, d.items]));
   const perCell = grid.weeks.length >= 6 ? 2 : 3;
   const [year, mon] = grid.month.split('-').map(Number) as [number, number];
 
   return [
-    h('div', { class: 'g-month-title' }, MONTHS[mon - 1]!, h('span', { class: 'g-month-year' }, String(year))),
+    h(
+      'div',
+      { class: 'g-month-title' },
+      MONTHS[mon - 1]!,
+      h('span', { class: 'g-month-year' }, String(year)),
+      // ▲ ▼ on the remote page through the months; the arrow fades where there's nowhere further to go.
+      h(
+        'span',
+        { class: 'g-month-nav' },
+        h('span', { class: offset > 0 ? '' : 'off' }, '▲'),
+        h('span', { class: offset < MONTHS_AHEAD ? '' : 'off' }, '▼'),
+      ),
+    ),
     h('div', { class: 'g-month-head' }, ...weekdayOrder(SHORT_DAYS, weekStart).map((d) => h('span', null, d))),
     h(
       'div',

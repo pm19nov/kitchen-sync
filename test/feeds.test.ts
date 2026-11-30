@@ -94,11 +94,12 @@ describe('fetchFeedEvents', () => {
       'America/New_York',
       respond(ICS),
     );
-    // The window covers the November month grid (through Sat Dec 5), so Dec 2 is included too.
-    expect(events.map((e) => [e.title, e.start, e.person])).toEqual([
+    // The window runs from the November grid through May 2027's (the month screen pages 6 months ahead).
+    expect(events.slice(0, 2).map((e) => [e.title, e.start, e.person])).toEqual([
       ['Swim lesson', '2026-11-25T22:00:00.000Z', 'family'],
       ['Swim lesson', '2026-12-02T22:00:00.000Z', 'family'],
     ]);
+    expect(events.at(-1)!.start).toBe('2027-06-02T22:00:00.000Z'); // last Wednesday in May's grid (DST: 6 pm EDT)
   });
 });
 
@@ -198,6 +199,7 @@ describe('marathi-festivals preset', () => {
       ['2027-10-27', 'Gokulashtami'],
       ['2027-10-29', 'Lakshmi Pujan'],
       ['2027-10-31', 'Bhaubeej'],
+      ['2028-05-01', 'Maharashtra Din'], // the window reaches April 2028's grid (through early May)
     ]);
   });
 

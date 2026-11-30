@@ -647,6 +647,19 @@ body {
   opacity: 0.6;
   margin-left: 18px;
 }
+.g-month-nav {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: 22px;
+  vertical-align: middle;
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.55;
+}
+.g-month-nav .off {
+  opacity: 0.25;
+}
 .g-month-head {
   display: grid;
   grid-template-columns: repeat(7, 1fr);

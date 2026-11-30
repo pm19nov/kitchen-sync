@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { daysWithEvents, buildAgenda, mealsOn } from '../shared/agenda.js';
-import { monthGrid, rollingDays, weekdayOrder } from '../shared/calendarGrid.js';
+import { monthGrid, MONTHS_AHEAD, rollingDays, shiftMonth, weekdayOrder } from '../shared/calendarGrid.js';
 import type { CalendarEvent, ViewSchedule } from '../shared/types.js';
-import { currentView, parseHoursRange, parseRotation, scheduledView, stepView } from '../shared/views.js';
+import {
+  currentView,
+  FUTURE_MONTH_HOLD_MS,
+  MANUAL_HOLD_MS,
+  monthOffsetOf,
+  parseHoursRange,
+  parseRotation,
+  scheduledView,
+  stepMonth,
+  stepView,
+} from '../shared/views.js';
 
 const NY = 'America/New_York';
 const at = (local: string) => new Date(`${local}-05:00`); // EST wall time → instant
@@ -56,6 +66,51 @@ describe('manual choice', () => {
   });
 });
 
+describe('month paging (▲ ▼)', () => {
+  const now = 1_000_000;
+  const page = (m: ReturnType<typeof stepMonth>) => monthOffsetOf(m, now);
+
+  it('▼ from another screen opens next month; ▲ opens this month', () => {
+    expect(stepMonth('today', null, 1, now)).toEqual({ view: 'month', monthOffset: 1, until: now + FUTURE_MONTH_HOLD_MS });
+    expect(page(stepMonth('week', null, -1, now))).toBe(0);
+  });
+
+  it('on the month screen steps a month at a time, between this month and MONTHS_AHEAD', () => {
+    let m = stepMonth('month', null, 1, now);
+    expect(page(m)).toBe(1);
+    m = stepMonth('month', m, 1, now);
+    expect(page(m)).toBe(2);
+    m = stepMonth('month', m, -1, now);
+    m = stepMonth('month', m, -1, now);
+    m = stepMonth('month', m, -1, now);
+    expect(page(m)).toBe(0);
+    for (let i = 0; i < 20; i++) m = stepMonth('month', m, 1, now);
+    expect(page(m)).toBe(MONTHS_AHEAD);
+  });
+
+  it('starts from this month once the hold has run out, and the page resets with it', () => {
+    const old = { view: 'month' as const, monthOffset: 4, until: now - 1 };
+    expect(monthOffsetOf(old, now)).toBe(0);
+    expect(page(stepMonth('month', old, 1, now))).toBe(1);
+    expect(monthOffsetOf({ view: 'week', until: now + 1 }, now)).toBe(0);
+  });
+
+  it('goes back after 2 minutes on a future month, 5 on this month; each press restarts it', () => {
+    const next = stepMonth('month', null, 1, now);
+    expect(next.until).toBe(now + 2 * 60_000);
+    const later = stepMonth('month', next, 1, now + 90_000);
+    expect(later.until).toBe(now + 90_000 + 2 * 60_000);
+    expect(stepMonth('month', later, -1, now + 100_000).monthOffset).toBe(1);
+    const back = stepMonth('month', next, -1, now + 30_000);
+    expect(back).toMatchObject({ monthOffset: 0, until: now + 30_000 + 5 * 60_000 });
+  });
+
+  it('keeps a pinned view pinned', () => {
+    const pinned = { view: 'month' as const, until: Number.POSITIVE_INFINITY };
+    expect(stepMonth('month', pinned, 1, now).until).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
 describe('parseRotation', () => {
   it('parses a rotation list', () => {
     expect(parseRotation('today:3, week:1,MONTH : 2')).toEqual([
@@ -101,6 +156,14 @@ describe('calendar grids', () => {
     expect(g.start).toBe('2026-11-01');
     expect(g.end).toBe('2026-12-06');
     expect(g.weeks.every((w) => w.length === 7)).toBe(true);
+  });
+
+  it('shifts to the first of another month, across years', () => {
+    expect(shiftMonth('2026-11-29', 1)).toBe('2026-12-01');
+    expect(shiftMonth('2026-11-29', 2)).toBe('2027-01-01');
+    expect(shiftMonth('2026-12-31', 6)).toBe('2027-06-01');
+    expect(shiftMonth('2027-01-15', -1)).toBe('2026-12-01');
+    expect(shiftMonth('2026-11-29', 0)).toBe('2026-11-01');
   });
 
   it('handles months needing six rows and leading days', () => {

@@ -180,11 +180,12 @@ To test by hand: `cec-ctl -d /dev/cec0 --to 0 --standby`, then `--image-view-on`
 
 ## TV remote (HDMI-CEC)
 
-The display responds to ← → (switch screens) and Esc (back to the schedule). Any USB or Bluetooth remote that acts as
-a keyboard works without setup. Many TVs also send remote buttons to the Pi over HDMI-CEC.
+The display responds to ← → (switch screens), ↓ ↑ (page the Month screen through the next 6 months; a future month returns after 2 minutes) and Esc (back to
+the schedule). Any USB or Bluetooth remote that acts as a keyboard works without setup.
 
-To check whether yours does, run `sudo apt install cec-utils && cec-client -m` and press the arrows on the TV remote.
-Turning those CEC presses into key presses for the page is a planned feature; contributions are welcome.
+Many TVs also send their own remote's buttons to the Pi over HDMI-CEC, and Raspberry Pi OS turns them into arrow key
+presses by itself, so the TV remote just works (confirmed on a Hisense). If yours doesn't, check that HDMI-CEC is on in
+the TV's settings; `cec-ctl -d /dev/cec0 --monitor` shows whether button presses arrive.
 
 ## Troubleshooting
 
