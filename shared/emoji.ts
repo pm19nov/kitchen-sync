@@ -39,7 +39,8 @@ const RULES: [RegExp, string][] = [
   [/dance|ballet/i, '💃'],
   [/music|piano|guitar|violin/i, '🎵'],
   [/dentist|teeth/i, '🦷'],
-  [/doctor|pediatric|checkup|check-up|clinic|vaccin|appointment/i, '🩺'],
+  [/repair|technician|plumber|electrician|hvac|warranty|appliance|handyman/i, '🔧'],
+  [/doctor|pediatric|checkup|check-up|clinic|hospital|vaccin/i, '🩺'],
   [/daycare|day care|preschool|nursery/i, '🧸'],
   [/school|class|lesson/i, '🎒'],
   [/flight|airport|fly to/i, '✈️'],
@@ -52,11 +53,14 @@ const RULES: [RegExp, string][] = [
   [/temple|puja|pooja|mandir/i, '🛕'],
   [/recycl/i, '♻️'],
   [/trash|garbage/i, '🗑️'],
-  [/pay|bill|rent|tax/i, '💳'],
+  // Word starts only: "parent" is not rent, "Ms. Paylor" is still pay (rare enough).
+  [/\b(pay|payment|payday|bills?|rent|tax|taxes)\b/i, '💳'],
   [/movie|cinema/i, '🎬'],
   [/park|playground|zoo/i, '🌳'],
   [/library|book/i, '📚'],
   [/clean/i, '🧹'],
+  // Last: an appointment that nothing above recognised.
+  [/appointment/i, '📅'],
 ];
 
 export function eventEmoji(title: string): string | null {
@@ -69,4 +73,41 @@ export function isCelebration(title: string): boolean {
   return /birthday|anniversary|diwali|lakshmi|padwa|bhaubeej|ganesh|holi\b|gudi padwa|dasara|sankranti|christmas|new year|thanksgiving/i.test(
     title,
   );
+}
+
+const POSS = "(?:['’]s|['’])";
+const OCCASION = '(birthday|bday|anniversary)';
+const SHORTEN: RegExp[] = [
+  // "Happy Birthday Aai", "Birthday: Rohan", "Happy anniversary to Aai & Baba"
+  new RegExp(`^(?:happy\\s+)?${OCCASION}\\s*(?:[:\\-–—]\\s*|to\\s+|of\\s+)?(.+?)!*$`, 'i'),
+  // "Maya’s birthday", "Aai & Baba's Anniversary", "Rohan birthday"
+  new RegExp(`^(.+?)${POSS}?\\s+${OCCASION}!*$`, 'i'),
+];
+
+/**
+ * Whether what's left looks like a name ("Maya", "Ms. Madhavi", "Aai & Baba"): a few capitalised words. Not "Happy",
+ * and not a phrase like "party for Rohan" or "Rohan school pickup", which keep the whole title.
+ */
+function isName(text: string): boolean {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 4 || /^happy$/i.test(text)) return false;
+  return words.every((w) => /^(?:\p{Lu}|&|and$)/u.test(w)) && words.some((w) => /\p{L}/u.test(w));
+}
+
+/**
+ * A shorter title for small spaces (the month grid), where the emoji already says what kind of day it is:
+ * "Maya’s birthday" → "Maya", "Happy Birthday Aai" → "Aai", "Happy Diwali" → "Diwali". Anything else, or a
+ * title with nothing left after shortening, is returned unchanged. "Weekly" goes too: the grid already shows the
+ * class every week ("Weekly Music Classes" → "Music Classes").
+ */
+export function shortTitle(title: string): string {
+  const t = title.trim().replace(/^(?:weekly|daily)\s+(\S)/i, (_, first: string) => first.toUpperCase());
+  if (!eventEmoji(t)) return t;
+  for (const re of SHORTEN) {
+    const m = re.exec(t);
+    if (!m) continue;
+    const name = (re === SHORTEN[0] ? m[2] : m[1])?.trim() ?? '';
+    if (isName(name)) return name;
+  }
+  return t.replace(/^happy\s+(\S)/i, (_, first: string) => first.toUpperCase());
 }

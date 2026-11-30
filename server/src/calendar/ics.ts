@@ -5,6 +5,7 @@
 import ICAL from 'ical.js';
 import type { CalendarEvent, Person } from '../../../shared/types.js';
 import { addDays, zonedToInstant } from '../../../shared/time.js';
+import { cleanNotes } from './notes.js';
 
 export interface ExpandOptions {
   person: Person;
@@ -48,6 +49,7 @@ interface Occurrence {
   uid: string;
   title: string;
   location: string | null;
+  notes: string | null;
   start: ICAL.Time;
   end: ICAL.Time | null;
 }
@@ -88,6 +90,7 @@ function toEvent(o: Occurrence, opts: ExpandOptions): CalendarEvent | null {
     start,
     end,
     ...(o.location ? { location: o.location } : {}),
+    ...(o.notes ? { notes: o.notes } : {}),
     ...(opts.kind ? { kind: opts.kind } : {}),
   };
 }
@@ -95,7 +98,17 @@ function toEvent(o: Occurrence, opts: ExpandOptions): CalendarEvent | null {
 const cancelled = (c: ICAL.Component) => String(c.getFirstPropertyValue('status') ?? '').toUpperCase() === 'CANCELLED';
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
+/** Cleans each event's notes once: every occurrence of a series shares its master's (or its exception's) text. */
+function notesCache(): (event: ICAL.Event) => string | null {
+  const seen = new Map<ICAL.Event, string | null>();
+  return (event) => {
+    if (!seen.has(event)) seen.set(event, cleanNotes(event.description));
+    return seen.get(event) ?? null;
+  };
+}
+
 function expandOne(vcalendar: ICAL.Component, opts: ExpandOptions, out: CalendarEvent[]): void {
+  const notesOf = notesCache();
   for (const tz of vcalendar.getAllSubcomponents('vtimezone')) {
     const tzid = text(tz.getFirstPropertyValue('tzid'));
     if (tzid && !ICAL.TimezoneService.has(tzid)) ICAL.TimezoneService.register(new ICAL.Timezone(tz));
@@ -122,6 +135,7 @@ function expandOne(vcalendar: ICAL.Component, opts: ExpandOptions, out: Calendar
         uid,
         title: event.summary?.trim() || 'Untitled',
         location: event.location?.trim() || null,
+        notes: notesOf(event),
         start: event.startDate,
         end: event.endDate,
       });
@@ -140,6 +154,7 @@ function expandOne(vcalendar: ICAL.Component, opts: ExpandOptions, out: Calendar
         uid,
         title: d.item.summary?.trim() || 'Untitled',
         location: d.item.location?.trim() || null,
+        notes: notesOf(d.item),
         start: d.startDate,
         end: d.endDate,
       });
@@ -155,6 +170,7 @@ function expandOne(vcalendar: ICAL.Component, opts: ExpandOptions, out: Calendar
       uid: event.uid || 'no-uid',
       title: event.summary?.trim() || 'Untitled',
       location: event.location?.trim() || null,
+      notes: notesOf(event),
       start: event.startDate,
       end: event.endDate,
     });

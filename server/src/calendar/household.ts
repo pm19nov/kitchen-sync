@@ -107,6 +107,12 @@ export function mergeEvents(lists: readonly (readonly CalendarEvent[])[]): Calen
   return [...byId.values()].sort((a, b) => a.start.localeCompare(b.start));
 }
 
+/** EVENT_NOTES=off: the events without their notes, so notes never reach the screen. */
+export function withoutNotesIf(drop: boolean, events: CalendarEvent[]): CalendarEvent[] {
+  if (!drop) return events;
+  return events.map(({ notes: _notes, ...event }) => event);
+}
+
 export async function listHouseholdCalendars(accounts: readonly CalendarAccount[], rules: CalendarRules): Promise<CalendarChoice[]> {
   const out: CalendarChoice[] = [];
   for (const account of accounts) {
@@ -126,6 +132,7 @@ export const calendarEventsSchema: z.ZodType<CalendarEvent[]> = z.array(
     start: z.string(),
     end: z.string(),
     location: z.string().optional(),
+    notes: z.string().optional(),
     kind: z.literal('meal').optional(),
   }),
 );

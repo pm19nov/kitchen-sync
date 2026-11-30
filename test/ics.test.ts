@@ -59,6 +59,24 @@ describe('expandCalendarData', () => {
     });
   });
 
+  it('keeps cleaned notes from the description, on every occurrence', () => {
+    const events = expandCalendarData(
+      [
+        cal(
+          vevent(`
+      UID:swim
+      SUMMARY:Swim class
+      DESCRIPTION:Goggles and towel\\nhttps://swim.example/schedule
+      DTSTART;TZID=America/New_York:20261103T090000
+      DTEND;TZID=America/New_York:20261103T094500
+      RRULE:FREQ=WEEKLY;COUNT=2`),
+        ),
+      ],
+      NOV,
+    );
+    expect(events.map((e) => e.notes)).toEqual(['Goggles and towel', 'Goggles and towel']);
+  });
+
   it('expands a weekly series with a deleted and a moved occurrence, across the DST change', () => {
     const events = expandCalendarData(
       [

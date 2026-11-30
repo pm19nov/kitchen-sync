@@ -16,6 +16,12 @@ describe('loadConfig', () => {
     expect(c.host).toBe('127.0.0.1');
   });
 
+  it('shows event notes unless EVENT_NOTES is off', () => {
+    expect(loadConfig(base).calendar.notes).toBe(true);
+    expect(loadConfig({ ...base, EVENT_NOTES: 'OFF' }).calendar.notes).toBe(false);
+    expect(() => loadConfig({ ...base, EVENT_NOTES: 'maybe' })).toThrow(/EVENT_NOTES/);
+  });
+
   it('accepts friendly spellings for the display formats', () => {
     const c = loadConfig({ ...base, TEMPERATURE_UNIT: 'Celsius', CLOCK_FORMAT: '24', WEEK_START: 'Mon', SYSTEM_STATS: 'ALERTS' });
     expect(c.display).toEqual({ temperatureUnit: 'C', clock: '24h', weekStart: 1, systemStats: 'alerts' });

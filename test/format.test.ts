@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { formatClock, formatTemp, formatTime, setClockFormat } from '../shared/format.js';
+import { formatClock, formatTemp, formatTime, formatTimeRange, setClockFormat } from '../shared/format.js';
 
 const NY = 'America/New_York';
 
@@ -34,5 +34,24 @@ describe('formatTemp', () => {
   it('rounds', () => {
     expect(formatTemp(47.6)).toBe('48°');
     expect(formatTemp(-0.4)).toBe('0°');
+  });
+});
+
+describe('formatTimeRange', () => {
+  afterEach(() => setClockFormat('12h'));
+  const at = (iso: string) => new Date(iso);
+
+  it('says the period once when both ends share it, and drops ":00"', () => {
+    expect(formatTimeRange(at('2026-11-30T14:30:00Z'), at('2026-11-30T16:00:00Z'), NY)).toBe('9:30–11 AM');
+    expect(formatTimeRange(at('2026-11-30T13:00:00Z'), at('2026-11-30T14:00:00Z'), NY)).toBe('8–9 AM');
+  });
+
+  it('gives both periods across noon', () => {
+    expect(formatTimeRange(at('2026-11-30T16:30:00Z'), at('2026-11-30T18:00:00Z'), NY)).toBe('11:30 AM–1 PM');
+  });
+
+  it('uses plain 24-hour times', () => {
+    setClockFormat('24h');
+    expect(formatTimeRange(at('2026-11-30T14:30:00Z'), at('2026-11-30T16:00:00Z'), NY)).toBe('09:30–11:00');
   });
 });

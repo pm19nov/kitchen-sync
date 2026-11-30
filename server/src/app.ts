@@ -5,7 +5,7 @@ import Fastify, { type FastifyInstance, LogController } from 'fastify';
 import { z } from 'zod';
 import type { CalendarEvent, DisplayConfig, Photo, Sourced, SystemStats, Weather } from '../../shared/types.js';
 import { type CachedSource, SourceUnavailableError } from './cache.js';
-import { mergeEvents } from './calendar/household.js';
+import { mergeEvents, withoutNotesIf } from './calendar/household.js';
 import type { Config } from './config.js';
 import type { StoredPhoto } from './photos/library.js';
 import { currentRelease } from './release.js';
@@ -92,7 +92,7 @@ export async function buildApp({ config, sources, system, setup, tv, logger = fa
     }
     // One feed being down shouldn't blank the others: show what we have, flagged as stale.
     return {
-      data: mergeEvents(ok.map((r) => r.data)),
+      data: withoutNotesIf(!config.calendar.notes, mergeEvents(ok.map((r) => r.data))),
       fetchedAt: ok.map((r) => r.fetchedAt).sort()[0]!,
       stale: ok.length < results.length || ok.some((r) => r.stale),
       source: 'calendar',
