@@ -98,6 +98,12 @@ It lists every calendar and how it will be shown, or why a link fails.
 
 A calendar shared between both accounts is shown once, coloured as family. iCloud is refreshed every 5 minutes.
 
+#### Event notes
+
+| Setting | Default | |
+|---|---|---|
+| `EVENT_NOTES` | `on` | Show each event's notes (its description, from iCloud and calendar links): under the next event on the Home screen and on today in the Week screen. Links, email addresses, meeting-join blocks (Meet, Zoom, Teams) and passcode or PIN lines are always left out, and notes are cut to 240 characters. `off` keeps notes off the screen entirely. |
+
 ### Calendar links (Google, school, clubs, Outlook…)
 
 Add one variable per link. The calendar's name comes from the variable name. The value is `person|link`, where the

@@ -95,6 +95,7 @@ const schema = z
     CALENDARS_FAMILY: list,
     CALENDARS_KIDS: list,
     CALENDARS_MEALS: list,
+    EVENT_NOTES: choice<'on' | 'off'>('EVENT_NOTES', { on: 'on', off: 'off' }, 'on'),
     VIEW_WEEK_HOURS: z
       .string()
       .default('')
@@ -190,6 +191,8 @@ export interface Config {
     kids: string[];
     meals: string[];
     feeds: Feed[];
+    /** Show each event's notes (EVENT_NOTES). Off: notes never leave the server. */
+    notes: boolean;
   };
   views: ViewSchedule;
   logLevel: string;
@@ -231,6 +234,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       kids: e.CALENDARS_KIDS,
       meals: e.CALENDARS_MEALS,
       feeds: parseFeeds(env),
+      notes: e.EVENT_NOTES === 'on',
     },
     views: {
       week: e.VIEW_WEEK_HOURS,

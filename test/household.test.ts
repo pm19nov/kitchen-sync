@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarClient, CalendarInfo } from '../server/src/calendar/caldav.js';
-import { calendarWindow, classify, fetchHouseholdEvents } from '../server/src/calendar/household.js';
+import { calendarWindow, classify, fetchHouseholdEvents, withoutNotesIf } from '../server/src/calendar/household.js';
 
 const NY = 'America/New_York';
 const NOW = new Date('2026-11-24T15:00:00Z');
@@ -120,5 +120,13 @@ describe('fetchHouseholdEvents', () => {
         NY,
       ),
     ).rejects.toThrow(/app-specific password/);
+  });
+});
+
+describe('withoutNotesIf', () => {
+  const e = { id: 'a', title: 'Dentist', person: 'you' as const, allDay: false, start: 's', end: 'e', notes: 'Bring the card' };
+  it('drops notes only when EVENT_NOTES is off', () => {
+    expect(withoutNotesIf(false, [e])[0]).toEqual(e);
+    expect(withoutNotesIf(true, [e])[0]).not.toHaveProperty('notes');
   });
 });

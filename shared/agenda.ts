@@ -2,7 +2,7 @@
  * Turns a flat list of events into what the display shows for today and tomorrow.
  * Pure and time-zone aware, so it is tested in isolation.
  */
-import { formatTime } from './format.js';
+import { formatTime, formatTimeRange } from './format.js';
 import type { CalendarEvent } from './types.js';
 import { addDays, dateKey, isDateKey, startOfDay, zonedParts } from './time.js';
 
@@ -118,4 +118,38 @@ export function mealsOn(allEvents: readonly CalendarEvent[], key: string, timeZo
     }
     return { label, title: item.event.title, ended: item.ended };
   });
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * The fuller time for an item shown on `key`: "9:30–11 AM" for a timed event that starts and ends that day,
+ * "Until Sat" for a trip that runs past it, else the item's own label ("All day", "Until 3 PM", "9 PM").
+ */
+export function rangeLabel(item: AgendaItem, key: string, timeZone: string): string {
+  const { event } = item;
+  if (event.allDay) {
+    const last = addDays(event.end > event.start ? event.end : addDays(event.start, 1), -1);
+    if (last <= key) return item.timeLabel;
+    const lastDay = new Date(`${last}T12:00:00Z`);
+    // Within the week the weekday is enough; further out it needs its date ("Until Sat 12").
+    const days = Math.round((lastDay.getTime() - Date.parse(`${key}T12:00:00Z`)) / 86_400_000);
+    return `Until ${WEEKDAYS[lastDay.getUTCDay()]}${days >= 7 ? ` ${lastDay.getUTCDate()}` : ''}`;
+  }
+  const start = new Date(event.start);
+  const end = new Date(event.end);
+  if (item.timeLabel === 'All day' || item.timeLabel.startsWith('Until')) return item.timeLabel;
+  if (Number.isNaN(end.getTime()) || end <= start || dateKey(end, timeZone) !== key) return item.timeLabel;
+  return formatTimeRange(start, end, timeZone);
+}
+
+/**
+ * At most `max` of a day's items, in order. When there are too many, the earliest finished ones make way first, so
+ * what is still to come always shows; once everything is over, the latest ones stay.
+ */
+export function keepUpcoming(items: readonly AgendaItem[], max: number): AgendaItem[] {
+  const extra = items.length - max;
+  if (extra <= 0) return [...items];
+  const drop = new Set(items.filter((i) => i.ended).slice(0, extra));
+  return items.filter((i) => !drop.has(i)).slice(0, max);
 }

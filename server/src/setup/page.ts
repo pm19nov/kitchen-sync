@@ -83,6 +83,7 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
     <label>Clock</label><div class="seg" data-key="CLOCK_FORMAT" data-options="12h:12-hour,24h:24-hour"></div>
     <label>Weeks start on</label><div class="seg" data-key="WEEK_START" data-options="sunday:Sunday,monday:Monday"></div>
     <label>Device stats (CPU, memory, temperature)</label><div class="seg" data-key="SYSTEM_STATS" data-options="on:Show,alerts:Only alerts,off:Hide"></div>
+    <label>Event notes (from each event's description)</label><div class="seg" data-key="EVENT_NOTES" data-options="on:Show,off:Hide"></div>
   </section>
 
   <section>

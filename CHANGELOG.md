@@ -5,6 +5,12 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 ## [Unreleased]
 
 ### Added
+- **More detail on the calendar, sized for a TV:** full titles that wrap instead of "Happy Birt…", start–end times
+  ("9:30–11 AM", "Until Sat"), places and event notes. Home shows the details of the next event; Week gives today a
+  double-width column with them; Month shortens birthdays to "🎂 Maya" and moves "+N" beside the date. Larger type
+  and slimmer side margins throughout.
+- **Event notes** from iCloud and calendar links, cleaned for the wall (no links, meeting-join blocks or passcodes).
+  `EVENT_NOTES=off` keeps them off the screen.
 - **TV on/off schedule over HDMI-CEC** (default on 06:30, off 22:30). Each switch runs once, so late viewing isn't interrupted. After a restart during the day the TV is woken again, because many TVs switch off when the HDMI signal drops. Set from the phone page or `.env`.
 - **Set up from your phone:** on first start the screen shows a QR code. The phone page has city search (location and
   time zone in one tap), formats, people, calendar links, iCloud accounts and photos. `npm run setup` reopens it.

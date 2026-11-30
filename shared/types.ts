@@ -17,6 +17,8 @@ export interface CalendarEvent {
   start: string;
   end: string;
   location?: string;
+  /** The event's notes, cleaned for the wall (server/src/calendar/notes.ts). Left out when EVENT_NOTES=off. */
+  notes?: string;
   /** "meal" for entries from a meal-plan calendar: shown as dinner etc., never as a normal event. */
   kind?: 'meal';
 }

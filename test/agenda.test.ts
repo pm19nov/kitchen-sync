@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAgenda, eventsOnDay } from '../shared/agenda.js';
+import { type AgendaItem, buildAgenda, eventsOnDay, keepUpcoming, rangeLabel } from '../shared/agenda.js';
 import type { CalendarEvent } from '../shared/types.js';
 
 const NY = 'America/New_York';
@@ -136,5 +136,51 @@ describe('upcoming', () => {
   it('includes the last day of the week window', () => {
     const lastDay = timed('Day seven', '2026-12-01T14:00:00Z', '2026-12-01T15:00:00Z'); // Tue Dec 1
     expect(buildAgenda([lastDay], NOW, NY).upcoming.map((d) => d.key)).toEqual(['2026-12-01']);
+  });
+});
+
+describe('rangeLabel', () => {
+  const on = (e: CalendarEvent, key: string) => rangeLabel(eventsOnDay([e], key, NY, NOW)[0]!, key, NY);
+
+  it('gives a timed event its start and end', () => {
+    expect(on(timed('Dentist', '2026-11-25T13:00:00Z', '2026-11-25T14:00:00Z'), '2026-11-25')).toBe('8–9 AM');
+  });
+
+  it('keeps the start alone when there is no end, or it ends on another day', () => {
+    expect(on(timed('Reminder', '2026-11-25T13:00:00Z', '2026-11-25T13:00:00Z'), '2026-11-25')).toBe('8:00 AM');
+    expect(on(timed('Red-eye', '2026-11-26T03:00:00Z', '2026-11-26T14:00:00Z'), '2026-11-25')).toBe('10:00 PM');
+    expect(on(timed('Red-eye', '2026-11-26T03:00:00Z', '2026-11-26T14:00:00Z'), '2026-11-26')).toBe('Until 9:00 AM');
+  });
+
+  it('says how long a trip lasts, until its last day', () => {
+    const trip = allDay('Weekend trip', '2026-11-27', '2026-11-30');
+    expect(on(trip, '2026-11-27')).toBe('Until Sun');
+    expect(on(trip, '2026-11-29')).toBe('All day');
+    expect(on(allDay('Recycling', '2026-11-25', '2026-11-26'), '2026-11-25')).toBe('All day');
+  });
+
+  it('adds the date when the last day is a week or more away', () => {
+    const fortnight = allDay('Trip to Pune', '2026-11-30', '2026-12-13');
+    expect(on(fortnight, '2026-11-30')).toBe('Until Sat 12');
+    expect(on(fortnight, '2026-12-06')).toBe('Until Sat');
+  });
+});
+
+describe('keepUpcoming', () => {
+  const item = (title: string, ended: boolean): AgendaItem => ({ event: timed(title, 'x', 'x'), timeLabel: '', ended });
+  const titles = (items: AgendaItem[]) => items.map((i) => i.event.title);
+
+  it('keeps everything when it fits', () => {
+    expect(titles(keepUpcoming([item('a', true), item('b', false)], 4))).toEqual(['a', 'b']);
+  });
+
+  it('lets the earliest finished events make way for what is still to come', () => {
+    const day = [item('a', true), item('b', true), item('c', true), item('d', false), item('e', false)];
+    expect(titles(keepUpcoming(day, 4))).toEqual(['b', 'c', 'd', 'e']);
+  });
+
+  it('keeps the latest when everything is over, instead of nothing', () => {
+    const day = ['a', 'b', 'c', 'd', 'e'].map((t) => item(t, true));
+    expect(titles(keepUpcoming(day, 4))).toEqual(['b', 'c', 'd', 'e']);
   });
 });

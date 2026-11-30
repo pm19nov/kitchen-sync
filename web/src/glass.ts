@@ -12,8 +12,8 @@
  * their own blur. The glass is faked for the Pi (no backdrop-filter): each pane shows the matching region of
  * the photo's pre-blurred copy plus a light rim.
  */
-import { type AgendaItem, daysWithEvents, mealsOn } from '../../shared/agenda.js';
-import { eventEmoji, isCelebration } from '../../shared/emoji.js';
+import { type AgendaItem, daysWithEvents, keepUpcoming, mealsOn, rangeLabel } from '../../shared/agenda.js';
+import { eventEmoji, isCelebration, shortTitle } from '../../shared/emoji.js';
 import { formatIn, isFestival, weekGlance } from '../../shared/brief.js';
 import { MONTHS_AHEAD, monthGrid, rollingDays, shiftMonth, weekdayOrder } from '../../shared/calendarGrid.js';
 import { formatClock, formatTemp } from '../../shared/format.js';
@@ -258,7 +258,15 @@ function placeLine(ctx: Ctx, iconSize: number): HTMLElement {
     'div',
     { class: 'g-place' },
     ctx.config.locationName ? h('span', { class: 'g-loc' }, locationArrow(), ctx.config.locationName) : null,
-    w ? h('span', { class: 'g-wx' }, liveIcon(w.current.code, w.current.isDay, iconSize), formatTemp(w.current.temp)) : null,
+    // The unit is said once, on the temperature now; the week's highs and lows stay plain degrees.
+    w
+      ? h(
+          'span',
+          { class: 'g-wx' },
+          liveIcon(w.current.code, w.current.isDay, iconSize),
+          h('span', null, formatTemp(w.current.temp), h('span', { class: 'g-unit' }, w.unit)),
+        )
+      : null,
     ctx.offline ? h('span', { class: 'g-offline' }, 'Offline') : null,
   );
 }
@@ -287,15 +295,19 @@ function renderNext(ctx: Ctx): Node[] {
   const items = (useTomorrow ? ctx.agenda.tomorrow : left).slice(0, meal ? 2 : 3);
 
   if (items.length || meal) {
+    // One row gets the details (end time, place, notes): the event coming up, else the first timed one.
+    const isSoon = (i: AgendaItem) => !useTomorrow && ctx.next?.item.event.id === i.event.id;
+    const lead = items.find(isSoon) ?? items.find((i) => !i.event.allDay) ?? items[0];
     return [
       h('div', { class: 'g-label' }, useTomorrow ? 'Tomorrow' : ctx.phase === 'evening' ? 'Tonight' : 'Today'),
       ...items.map((i) => {
-        const soon = !useTomorrow && ctx.next?.item.event.id === i.event.id;
+        const soon = isSoon(i);
+        const detail = i === lead ? details(i, dayKey, ctx, soon) : [];
         return h(
           'div',
-          { class: `g-row ${toneClass(i)}${soon ? ' soon' : ''}` },
+          { class: `g-row ${toneClass(i)}${soon ? ' soon' : ''}${detail.length ? ' lead' : ''}` },
           badge(i),
-          h('span', { class: 'g-title' }, i.event.title),
+          h('div', { class: 'g-row-main' }, h('div', { class: 'g-title' }, i.event.title), ...detail),
           h('span', { class: 'g-when' }, soon ? formatIn(ctx.next!.minutes) : shortTime(i.timeLabel)),
         );
       }),
@@ -328,6 +340,20 @@ function renderNext(ctx: Ctx): Node[] {
   ];
 }
 
+/**
+ * The detail lines under an event: its time range (when the start alone isn't shown beside it), the place, and
+ * the first lines of its notes. Empty when there is nothing more to say.
+ */
+function details(item: AgendaItem, key: string, ctx: Ctx, withRange: boolean): HTMLElement[] {
+  const range = rangeLabel(item, key, ctx.tz);
+  const showRange = withRange || range !== item.timeLabel;
+  const meta = [showRange ? shortTime(range) : null, item.event.location ? `📍 ${item.event.location}` : null].filter(Boolean);
+  return [
+    meta.length ? h('div', { class: 'g-detail' }, meta.join('  ·  ')) : null,
+    item.event.notes ? h('div', { class: 'g-notes' }, item.event.notes) : null,
+  ].filter((n): n is HTMLDivElement => n !== null);
+}
+
 const GREETINGS = { morning: 'Good morning ☀️', day: 'Good afternoon 🌤️', evening: 'Good evening 🌙', night: 'Sleep well ✨' } as const;
 
 /** "Happy Diwali 🪔" on a celebration day (a birthday is shown as its own title), else by time of day. */
@@ -345,9 +371,13 @@ function badge(item: AgendaItem): HTMLElement {
   return e ? h('span', { class: 'g-badge' }, e) : h('span', { class: 'g-badge plain' }, h('span', { class: 'g-dot' }));
 }
 
-function emojiPrefix(item: AgendaItem): HTMLElement | null {
+/** The emoji before a title, with a break point after it so a narrow column wraps "♻️ Recycling" between them. */
+function emojiPrefix(item: AgendaItem): DocumentFragment | null {
   const e = eventEmoji(item.event.title);
-  return e ? h('span', { class: 'g-emoji' }, e) : null;
+  if (!e) return null;
+  const f = document.createDocumentFragment();
+  f.append(h('span', { class: 'g-emoji' }, e), '\u200b');
+  return f;
 }
 
 /** A weather icon that moves a little (the sun turns, clouds drift, rain bobs) and is tinted to match. */
@@ -394,11 +424,19 @@ function renderMini(ctx: Ctx): Node[] {
 
 // ---------- week ----------
 
+/** Events per day before "+N": fewer, larger cards read better across the room. */
+const WEEK_PER_DAY = 4;
+
 function renderWeek(ctx: Ctx): Node[] {
   const days = daysWithEvents(ctx.events, rollingDays(ctx.agenda.todayKey, 7), ctx.tz, ctx.now);
   return days.map(({ key, items }, idx) => {
     const wx = ctx.weather?.daily.find((d) => d.date === key);
-    const shown = items.slice(0, 5);
+    const today = idx === 0;
+    // Today's column is wider and tells the whole story; the other days stay a calm glance. When today is too
+    // full, the earliest finished events make way (and count in "+N"); once everything is over, the latest stay.
+    const shown = today ? keepUpcoming(items, WEEK_PER_DAY) : items.slice(0, WEEK_PER_DAY);
+    // Notes only on the next thing today, so a day of classes doesn't push the column off the pane.
+    const next = today ? shown.find((i) => !i.ended) : undefined;
     return h(
       'div',
       { class: `g-col${idx === 0 ? ' today' : ''}${items.some((i) => isFestival(i.event.title)) ? ' festival' : ''}` },
@@ -422,7 +460,9 @@ function renderWeek(ctx: Ctx): Node[] {
           'div',
           { class: `g-ev ${toneClass(i)}${i.ended ? ' ended' : ''}` },
           h('div', { class: 'g-ev-title' }, emojiPrefix(i), i.event.title),
-          h('div', { class: 'g-ev-time' }, shortTime(i.timeLabel)),
+          h('div', { class: 'g-ev-time' }, shortTime(rangeLabel(i, key, ctx.tz))),
+          today && !i.ended && i.event.location ? h('div', { class: 'g-ev-place' }, `📍 ${i.event.location}`) : null,
+          i === next && i.event.notes ? h('div', { class: 'g-notes' }, i.event.notes) : null,
         ),
       ),
       items.length > shown.length ? h('div', { class: 'g-ev-more' }, `+${items.length - shown.length}`) : null,
@@ -438,7 +478,8 @@ function renderMonth(ctx: Ctx, offset = 0): Node[] {
   const grid = monthGrid(offset ? shiftMonth(todayKey, offset) : todayKey, weekStart);
   const keys = grid.weeks.flat();
   const byDay = new Map(daysWithEvents(ctx.events, keys, ctx.tz, ctx.now).map((d) => [d.key, d.items]));
-  const perCell = grid.weeks.length >= 6 ? 2 : 3;
+  // Larger type for the TV: two events a day fit, then "+N".
+  const perCell = 2;
   const [year, mon] = grid.month.split('-').map(Number) as [number, number];
 
   return [
@@ -472,9 +513,23 @@ function renderMonth(ctx: Ctx, offset = 0): Node[] {
         return h(
           'div',
           { class: cls },
-          h('span', { class: 'g-cell-n' }, String(Number(key.slice(8)))),
-          ...items.slice(0, perCell).map((i) => h('div', { class: `g-cell-ev ${toneClass(i)}` }, emojiPrefix(i), i.event.title)),
-          items.length > perCell ? h('div', { class: 'g-cell-more' }, `+${items.length - perCell}`) : null,
+          h(
+            'div',
+            { class: 'g-cell-head' },
+            h('span', { class: 'g-cell-n' }, String(Number(key.slice(8)))),
+            items.length > perCell ? h('span', { class: 'g-cell-more' }, `+${items.length - perCell}`) : null,
+          ),
+          // A day with one event gives it room to wrap; busier days keep one line each.
+          ...items
+            .slice(0, perCell)
+            .map((i) =>
+              h(
+                'div',
+                { class: `g-cell-ev ${toneClass(i)}${items.length === 1 ? ' solo' : ''}` },
+                emojiPrefix(i),
+                shortTitle(i.event.title),
+              ),
+            ),
         );
       }),
     ),

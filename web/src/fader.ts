@@ -141,7 +141,10 @@ export function toneClass(item: AgendaItem): string {
   return isFestival(item.event.title) ? 'tone-festival' : `tone-${item.event.person}`;
 }
 
-/** "9 AM" rather than "9:00 AM"; other labels unchanged. */
+/**
+ * "9 AM" rather than "9:00 AM"; other labels unchanged. The period is glued to its time, so a narrow column wraps
+ * "10 AM–12 PM" at the dash, never between "12" and "PM".
+ */
 export function shortTime(label: string): string {
-  return label.replace(/:00 (AM|PM)/, ' $1');
+  return label.replace(/:00 (AM|PM)/g, ' $1').replace(/ (AM|PM)/g, '\u00a0$1');
 }

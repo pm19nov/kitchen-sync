@@ -40,6 +40,20 @@ export function formatTime(date: Date, timeZone: string): string {
   return period ? `${time} ${period}` : time;
 }
 
+/**
+ * "9:30–11 AM", "11:30 AM–1 PM" or "09:30–11:00": a start and end on one clock, with the period said once
+ * when both share it and ":00" dropped on a 12-hour clock (big type on a TV, fewer characters).
+ */
+export function formatTimeRange(start: Date, end: Date, timeZone: string): string {
+  const a = formatClock(start, timeZone);
+  const b = formatClock(end, timeZone);
+  if (!a.period) return `${a.time}–${b.time}`;
+  const short = (t: string) => t.replace(/:00$/, '');
+  return a.period === b.period
+    ? `${short(a.time)}–${short(b.time)} ${b.period}`
+    : `${short(a.time)} ${a.period}–${short(b.time)} ${b.period}`;
+}
+
 /** Temperatures are shown rounded with a degree sign: "48°" (the unit is the household's, never mixed). */
 export function formatTemp(degrees: number): string {
   return `${Math.round(degrees)}°`;
