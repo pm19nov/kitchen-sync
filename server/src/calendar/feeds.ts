@@ -6,6 +6,11 @@
  *   CALENDAR_FEED_DAYCARE="family|https://calendar.google.com/calendar/ical/.../basic.ics"
  *   CALENDAR_FEED_SWIM_CLASS="webcal://example.com/swim.ics"      (person defaults to family)
  *   CALENDAR_FEED_MARATHI_FESTIVALS="preset:marathi-festivals"    (see presets.ts)
+ *
+ * A feed can drop events by words in their titles (whole words, any case), with a variable named after it:
+ *   CALENDAR_SKIP_DAYCARE="birthday, weekly, open house"
+ * and keep some of those anyway (keep wins over skip):
+ *   CALENDAR_KEEP_DAYCARE="closed, closing"
  */
 import type { CalendarEvent, Person } from '../../../shared/types.js';
 import { addDays, dateKey } from '../../../shared/time.js';
@@ -24,12 +29,17 @@ export interface Feed {
   url: string;
   /** Keep only these source titles (lower-case key), shown under the mapped title. */
   only?: Record<string, string>;
+  /** Drop events whose title contains any of these words or phrases (whole words, any case). */
+  skip?: string[];
+  /** Never drop events with these words or phrases, even when they match `skip`. */
+  keep?: string[];
   /** Fixed-date all-day events to add every year. */
   yearly?: { month: number; day: number; title: string }[];
 }
 
 const PREFIX = 'CALENDAR_FEED_';
-const ROLES = new Set(['you', 'partner', 'family', 'meals']);
+const FILTERS = { CALENDAR_SKIP_: 'skip', CALENDAR_KEEP_: 'keep' } as const;
+const ROLES = new Set(['you', 'partner', 'kids', 'family', 'meals']);
 export const MAX_FEED_BYTES = 20 * 1024 * 1024;
 
 /** Reads every CALENDAR_FEED_* variable. Throws one readable message listing all problems. */
@@ -48,7 +58,7 @@ export function parseFeeds(env: NodeJS.ProcessEnv): Feed[] {
     const personPart = bar >= 0 ? value.slice(0, bar).trim().toLowerCase() : 'family';
     const urlPart = (bar >= 0 ? value.slice(bar + 1) : value).trim();
     if (!ROLES.has(personPart)) {
-      problems.push(`  ${variable}: must start with you, partner, family or meals (got "${personPart}")`);
+      problems.push(`  ${variable}: must start with you, partner, kids, family or meals (got "${personPart}")`);
       continue;
     }
     const words = suffix.toLowerCase().split('_').filter(Boolean).join(' ');
@@ -80,6 +90,17 @@ export function parseFeeds(env: NodeJS.ProcessEnv): Feed[] {
       continue;
     }
     feeds.push({ ...base, url: url.href });
+  }
+  for (const [variable, raw] of Object.entries(env)) {
+    const prefix = (Object.keys(FILTERS) as (keyof typeof FILTERS)[]).find((p) => variable.startsWith(p));
+    if (!prefix || !raw?.trim()) continue;
+    const key = variable.slice(prefix.length).toLowerCase();
+    const feed = feeds.find((f) => f.key === key);
+    if (!feed) {
+      problems.push(`  ${variable}: no calendar link named ${PREFIX}${key.toUpperCase()}`);
+      continue;
+    }
+    feed[FILTERS[prefix]] = parseWords(raw);
   }
   if (problems.length) throw new Error(`Invalid calendar feeds (see .env.example):\n${problems.join('\n')}`);
   return feeds.sort((a, b) => a.name.localeCompare(b.name));
@@ -121,7 +142,33 @@ export async function fetchFeedEvents(
     timezone,
     onError,
   });
-  return [...curate(events, feed.only), ...yearlyEvents(feed, dateKey(start, timezone), dateKey(end, timezone))];
+  const kept = skipEvents(curate(events, feed.only), feed.skip, feed.keep);
+  return [...kept, ...yearlyEvents(feed, dateKey(start, timezone), dateKey(end, timezone))];
+}
+
+/** "Birthday, open  house," → ["birthday", "open house"]. */
+export function parseWords(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((s) => s.trim().toLowerCase().replace(/\s+/g, ' '))
+    .filter(Boolean);
+}
+
+/**
+ * Drops events whose title has a skip phrase as whole words ("class" hides "Piano Class", not "Classes Resume"),
+ * unless it also has a keep phrase ("closed" keeps "School Closed/Happy Birthday America" despite "birthday").
+ */
+export function skipEvents(events: CalendarEvent[], skip?: readonly string[], keep: readonly string[] = []): CalendarEvent[] {
+  if (!skip?.length) return events;
+  const skips = skip.map(phrase);
+  const keeps = keep.map(phrase);
+  return events.filter((e) => keeps.some((re) => re.test(e.title)) || !skips.some((re) => re.test(e.title)));
+}
+
+/** A whole-word, any-case, any-spacing matcher for a phrase; symbols match literally. */
+function phrase(p: string): RegExp {
+  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${p.split(' ').map(escape).join('\\s+')}(?![\\p{L}\\p{N}])`, 'iu');
 }
 
 /** Keeps only the listed titles, renamed; one entry per title per day (sources sometimes list variants). */

@@ -1,7 +1,8 @@
 /** Data shapes shared by the server and the display. */
 
-export type Person = 'you' | 'partner' | 'family';
-export const PEOPLE: readonly Person[] = ['you', 'partner', 'family'];
+/** `kids` is the children's colour (daycare, school, their appointments), named by NAME_KIDS. */
+export type Person = 'you' | 'partner' | 'kids' | 'family';
+export const PEOPLE: readonly Person[] = ['you', 'partner', 'kids', 'family'];
 
 /**
  * A calendar event, normalised from whatever the source was.

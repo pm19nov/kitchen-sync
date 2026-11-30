@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downloadFeed, fetchFeedEvents, MAX_FEED_BYTES, parseFeeds } from '../server/src/calendar/feeds.js';
+import { downloadFeed, fetchFeedEvents, MAX_FEED_BYTES, parseFeeds, skipEvents } from '../server/src/calendar/feeds.js';
 import { mergeEvents } from '../server/src/calendar/household.js';
 import { loadConfig } from '../server/src/config.js';
 import type { CalendarEvent } from '../shared/types.js';
@@ -23,6 +23,30 @@ describe('parseFeeds', () => {
   it('marks a "meals|" link as a meal plan', () => {
     const [feed] = parseFeeds({ CALENDAR_FEED_MEALS: 'meals|https://x.example/meals.ics' });
     expect(feed).toMatchObject({ person: 'family', kind: 'meal' });
+  });
+
+  it("accepts kids| for the children's calendars", () => {
+    const [feed] = parseFeeds({ CALENDAR_FEED_DAYCARE: 'kids|https://x.example/d.ics' });
+    expect(feed).toMatchObject({ person: 'kids' });
+  });
+
+  it('attaches a CALENDAR_SKIP_* list to the link of the same name', () => {
+    const [feed] = parseFeeds({
+      CALENDAR_FEED_DAYCARE: 'kids|https://x.example/d.ics',
+      CALENDAR_SKIP_DAYCARE: ' Birthday,  Open   House ,, weekly ',
+    });
+    expect(feed!.skip).toEqual(['birthday', 'open house', 'weekly']);
+  });
+
+  it('attaches a CALENDAR_KEEP_* list too', () => {
+    const [feed] = parseFeeds({ CALENDAR_FEED_DAYCARE: 'kids|https://x.example/d.ics', CALENDAR_KEEP_DAYCARE: 'Closed' });
+    expect(feed!.keep).toEqual(['closed']);
+  });
+
+  it('rejects a skip or keep list with no matching link', () => {
+    expect(() => parseFeeds({ CALENDAR_SKIP_DAYCARE: 'birthday', CALENDAR_KEEP_SCHOOL: 'closed' })).toThrow(
+      /CALENDAR_SKIP_DAYCARE: no calendar link named CALENDAR_FEED_DAYCARE[\s\S]*CALENDAR_KEEP_SCHOOL/,
+    );
   });
 
   it('lists every problem at once', () => {
@@ -75,6 +99,50 @@ describe('fetchFeedEvents', () => {
       ['Swim lesson', '2026-11-25T22:00:00.000Z', 'family'],
       ['Swim lesson', '2026-12-02T22:00:00.000Z', 'family'],
     ]);
+  });
+});
+
+describe('skipEvents', () => {
+  const ev = (title: string): CalendarEvent => ({ id: title, title, person: 'kids', allDay: true, start: '2026-12-01', end: '2026-12-02' });
+  const titles = (skip: string[], list: string[]) => skipEvents(list.map(ev), skip).map((e) => e.title);
+
+  it('drops titles containing a skip word, in any case', () => {
+    expect(titles(['birthday', 'weekly'], ['Happy Birthday Noah!', 'Weekly Music Classes', 'School Closed - Winter Break'])).toEqual([
+      'School Closed - Winter Break',
+    ]);
+  });
+
+  it('matches whole words only, so "class" keeps "Classes Resume"', () => {
+    expect(titles(['class'], ['Piano/Ukelele Class', 'Soccer Stars Makeup Class', 'Classes Resume', 'Classical concert'])).toEqual([
+      'Classes Resume',
+      'Classical concert',
+    ]);
+  });
+
+  it('matches phrases across any spacing, and treats symbols literally', () => {
+    expect(titles(['open house', 'c++'], ['Open  House #2!', 'Open day', 'C++ club', 'Household tips'])).toEqual([
+      'Open day',
+      'Household tips',
+    ]);
+  });
+
+  it('keeps titles with a keep word even when they match a skip word', () => {
+    const list = ['School Closed/Happy Birthday America', 'Happy Birthday Noah!'].map(ev);
+    expect(skipEvents(list, ['birthday'], ['closed']).map((e) => e.title)).toEqual(['School Closed/Happy Birthday America']);
+  });
+
+  it('keeps everything without a skip list', () => {
+    expect(titles([], ['A', 'B'])).toEqual(['A', 'B']);
+  });
+
+  it('applies to fetched events', async () => {
+    const events = await fetchFeedEvents(
+      { name: 'Swim', key: 'swim', person: 'kids', url: 'https://x', skip: ['lesson'] },
+      new Date('2026-11-24T15:00:00Z'),
+      'America/New_York',
+      respond(ICS),
+    );
+    expect(events).toEqual([]);
   });
 });
 

@@ -72,6 +72,7 @@ export async function buildApp({ config, sources, system, setup, tv, logger = fa
     people: {
       you: { name: config.names.you },
       partner: { name: config.names.partner },
+      kids: { name: config.names.kids },
       family: { name: config.names.family },
     },
     photoIntervalSeconds: config.photos.intervalSeconds,

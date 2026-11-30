@@ -73,6 +73,7 @@ const schema = z
     TIMEZONE: z.string().refine(isValidTimeZone, 'Not a valid IANA time zone').default('America/New_York'),
     NAME_YOU: z.string().default('You'),
     NAME_PARTNER: z.string().default('Partner'),
+    NAME_KIDS: z.string().default('Kids'),
     NAME_FAMILY: z.string().default('Family'),
     PHOTOS_ALBUM_URL: z
       .string()
@@ -92,6 +93,7 @@ const schema = z
     ICLOUD_PARTNER_APP_PASSWORD: appPassword,
     CALENDARS_HIDE: list,
     CALENDARS_FAMILY: list,
+    CALENDARS_KIDS: list,
     CALENDARS_MEALS: list,
     VIEW_WEEK_HOURS: z
       .string()
@@ -165,7 +167,7 @@ export interface Config {
   longitude: number;
   locationName: string;
   timezone: string;
-  names: { you: string; partner: string; family: string };
+  names: { you: string; partner: string; kids: string; family: string };
   display: { temperatureUnit: TemperatureUnit; clock: ClockFormat; weekStart: WeekStart; systemStats: SystemStatsMode };
   /** Switching the TV on and off over HDMI-CEC (Raspberry Pi; ignored where there is no CEC). */
   tv: { control: boolean; schedule: TvSchedule };
@@ -185,6 +187,7 @@ export interface Config {
     accounts: { person: 'you' | 'partner'; username: string; password: string }[];
     hidden: string[];
     family: string[];
+    kids: string[];
     meals: string[];
     feeds: Feed[];
   };
@@ -209,7 +212,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     longitude: e.LONGITUDE,
     locationName: e.LOCATION_NAME,
     timezone: e.TIMEZONE,
-    names: { you: e.NAME_YOU, partner: e.NAME_PARTNER, family: e.NAME_FAMILY },
+    names: { you: e.NAME_YOU, partner: e.NAME_PARTNER, kids: e.NAME_KIDS, family: e.NAME_FAMILY },
     tv: { control: e.TV_CONTROL === 'on', schedule: { onAt: e.TV_ON_AT, offAt: e.TV_OFF_AT } },
     night: e.TV_CONTROL === 'on' && e.TV_OFF_AT !== null ? { from: e.TV_OFF_AT, to: e.TV_ON_AT ?? DEFAULT_NIGHT.to } : DEFAULT_NIGHT,
     display: { temperatureUnit: e.TEMPERATURE_UNIT, clock: e.CLOCK_FORMAT, weekStart: e.WEEK_START, systemStats: e.SYSTEM_STATS },
@@ -225,6 +228,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ],
       hidden: e.CALENDARS_HIDE,
       family: e.CALENDARS_FAMILY,
+      kids: e.CALENDARS_KIDS,
       meals: e.CALENDARS_MEALS,
       feeds: parseFeeds(env),
     },

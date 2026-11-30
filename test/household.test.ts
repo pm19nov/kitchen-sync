@@ -33,6 +33,10 @@ describe('classify', () => {
     expect(classify(' HOME ', 'partner', rules)).toBe('family');
     expect(classify('Gym', 'partner', rules)).toBe('partner');
   });
+  it("colours the kids' calendars as kids, from either account", () => {
+    expect(classify('school', 'you', { ...rules, kids: ['School'] })).toBe('kids');
+    expect(classify('SCHOOL', 'partner', { ...rules, kids: ['School'] })).toBe('kids');
+  });
 });
 
 describe('calendarWindow', () => {

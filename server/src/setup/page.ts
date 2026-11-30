@@ -95,7 +95,7 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
   <section>
     <h2>People</h2>
     <div class="row"><div><label for="NAME_YOU">You</label><input id="NAME_YOU" maxlength="30"></div><div><label for="NAME_PARTNER">Partner</label><input id="NAME_PARTNER" maxlength="30"></div></div>
-    <label for="NAME_FAMILY">Everyone</label><input id="NAME_FAMILY" maxlength="30">
+    <div class="row"><div><label for="NAME_KIDS">Kids</label><input id="NAME_KIDS" maxlength="30"></div><div><label for="NAME_FAMILY">Everyone</label><input id="NAME_FAMILY" maxlength="30"></div></div>
   </section>
 
   <section>
@@ -105,7 +105,7 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
       <label for="feedName">Add a calendar link (Google, school, club…)</label>
       <input id="feedName" maxlength="40" placeholder="Name, e.g. Swim class">
       <div class="row gap">
-        <select id="feedPerson" class="narrow"><option value="family">Everyone</option><option value="you">You</option><option value="partner">Partner</option><option value="meals">Meal plan</option></select>
+        <select id="feedPerson" class="narrow"><option value="family">Everyone</option><option value="you">You</option><option value="partner">Partner</option><option value="kids">Kids</option><option value="meals">Meal plan</option></select>
         <input id="feedUrl" inputmode="url" placeholder="https://… or webcal://…">
       </div>
       <button class="ghost gap" id="addFeed" type="button">Add link</button>
@@ -125,6 +125,7 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
     <details><summary>Hide or group calendars by name</summary>
       <label for="CALENDARS_HIDE">Hide (comma-separated)</label><input id="CALENDARS_HIDE" placeholder="Work, Birthdays">
       <label for="CALENDARS_FAMILY">Show as everyone's</label><input id="CALENDARS_FAMILY" placeholder="Family, Home">
+      <label for="CALENDARS_KIDS">Show as the kids'</label><input id="CALENDARS_KIDS" placeholder="Daycare, Doctor">
       <label for="CALENDARS_MEALS">Meal plan</label><input id="CALENDARS_MEALS" placeholder="Meals">
     </details>
   </section>
@@ -214,7 +215,8 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
     b.addEventListener('click', () => {
       if (isNew) { delete changes[key]; row.remove(); return; }
       const removed = row.classList.toggle('removed');
-      if (removed) set(key, null); else delete changes[key];
+      const filters = ['SKIP', 'KEEP'].map((w) => key.replace('CALENDAR_FEED_', 'CALENDAR_' + w + '_')); // its word filters go with it
+      if (removed) { set(key, null); filters.forEach((f) => { if (f in S.values) set(f, null); }); } else { delete changes[key]; filters.forEach((f) => delete changes[f]); }
       b.textContent = removed ? 'Undo' : 'Remove';
     });
     row.append(name, b); feeds.append(row);

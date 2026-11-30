@@ -69,6 +69,12 @@ describe('what the phone may see and change', () => {
     expect('problems' in bad && bad.problems.join(' ')).not.toContain('myRealPassword');
   });
 
+  it("shows a link's skip list (not secret) without listing it as a link", () => {
+    const pub = publicSettings({ ...parseEnv(ENV), CALENDAR_SKIP_SCHOOL: 'birthday' });
+    expect(pub.values.CALENDAR_SKIP_SCHOOL).toBe('birthday');
+    expect(pub.feeds).toEqual(['CALENDAR_FEED_SCHOOL']);
+  });
+
   it('refuses settings the phone has no business changing', () => {
     const r = applyChanges(ENV, { HOST: '0.0.0.0', DATA_DIR: '/' });
     expect('problems' in r && r.problems[0]).toMatch(/HOST, DATA_DIR/);

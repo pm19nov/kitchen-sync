@@ -25,7 +25,7 @@ import { setupPage } from './page.js';
 export const DEFAULT_SETUP_PORT = 8788;
 const REQUESTED_SESSION_MS = 30 * 60_000;
 
-/** Settings the phone may change. Calendar links (CALENDAR_FEED_*) are allowed by pattern. */
+/** Settings the phone may change. Calendar links (CALENDAR_FEED_*) and their word filters (CALENDAR_SKIP_*, CALENDAR_KEEP_*) by pattern. */
 export const EDITABLE = [
   'LATITUDE',
   'LONGITUDE',
@@ -37,6 +37,7 @@ export const EDITABLE = [
   'SYSTEM_STATS',
   'NAME_YOU',
   'NAME_PARTNER',
+  'NAME_KIDS',
   'NAME_FAMILY',
   'PHOTOS_ALBUM_URL',
   'PHOTOS_FOLDER',
@@ -47,6 +48,7 @@ export const EDITABLE = [
   'ICLOUD_PARTNER_APP_PASSWORD',
   'CALENDARS_HIDE',
   'CALENDARS_FAMILY',
+  'CALENDARS_KIDS',
   'CALENDARS_MEALS',
   'VIEW_ROTATION',
   'TV_CONTROL',
@@ -56,8 +58,9 @@ export const EDITABLE = [
 /** Never sent to the phone; the page only learns whether they are set. */
 export const SECRET = new Set(['PHOTOS_ALBUM_URL', 'ICLOUD_YOU_APP_PASSWORD', 'ICLOUD_PARTNER_APP_PASSWORD']);
 const FEED = /^CALENDAR_FEED_[A-Z0-9_]{1,40}$/;
+const SKIP = /^CALENDAR_(SKIP|KEEP)_[A-Z0-9_]{1,40}$/;
 
-export const isEditable = (key: string) => (EDITABLE as readonly string[]).includes(key) || FEED.test(key);
+export const isEditable = (key: string) => (EDITABLE as readonly string[]).includes(key) || FEED.test(key) || SKIP.test(key);
 export const isSecret = (key: string) => SECRET.has(key) || FEED.test(key);
 
 const saveSchema = z.object({
