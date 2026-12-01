@@ -85,6 +85,28 @@ With `--system` (the installer's default), it also:
 The installer also hides the mouse pointer (an invisible pointer theme; install with `OURGLASS_SHOW_CURSOR=1` to keep it)
 and sets the screen to **1080p** (saved in Raspberry Pi OS's display settings, so it holds across reboots). On a 4K TV, the Pi otherwise picks 4K at 30 Hz, which a Pi 4 can't animate smoothly.
 
+**A lean kiosk session.** On a 2 GB Pi, every megabyte left over is room for new features, so the display runs
+without the parts of the desktop nobody sees behind it:
+
+| Off | Saves | What it would be needed for |
+|---|---|---|
+| Taskbar and desktop icons (`wf-panel-pi`, `pcmanfm-pi`) | ~60 MB | Using the Pi as a desktop |
+| Audio (PipeWire, WirePlumber) | ~25 MB | Any sound from the display |
+| File portals (`xdg-desktop-portal*`) | ~30 MB | File pickers, screen sharing, opening links in other apps |
+| USB, phone and camera monitors (`gvfs`) | ~10 MB | USB sticks and phones showing up on the desktop |
+| Chromium's accessibility tree, extensions and background services | see below | Screen readers, browser extensions |
+
+Chromium is started directly (`/usr/lib/chromium/chromium`), not through Raspberry Pi OS's `chromium` wrapper, which
+adds `--force-renderer-accessibility` and loads extensions; the flags that matter on a Pi (GLES graphics, GPU
+rasterisation) are passed by `deploy/kiosk.sh` itself.
+
+What stays: the window manager (labwc, which also delivers the TV remote's buttons to the display), the display layout
+(kanshi), and the desktop's own start-up (`lxsession-xdg-autostart`). That last one must stay: it starts the inhibitor
+that keeps the TV remote's **power button** (HDMI-CEC sends it as a Power key) from shutting the Pi down.
+
+To keep the whole desktop, add `OURGLASS_FULL_DESKTOP=1` to `~/ourglass/.env` and deploy (or run `deploy/install.sh`),
+then restart. `deploy/uninstall.sh` gives the desktop back too.
+
 What ends up in `~/ourglass`:
 
 | | |

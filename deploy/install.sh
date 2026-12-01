@@ -51,6 +51,29 @@ AUTOSTART="$HOME/.config/labwc/autostart"
 if [ ! -f "$AUTOSTART" ] && [ -f /etc/xdg/labwc/autostart ]; then cp /etc/xdg/labwc/autostart "$AUTOSTART"; fi
 grep -q ourglass-kiosk "$AUTOSTART" 2>/dev/null || cat deploy/labwc-autostart >> "$AUTOSTART"
 
+# Lean kiosk session: on a 2 GB Pi the desktop's taskbar, desktop icons, audio, file portals and USB/phone/camera
+# monitors cost ~120 MB, unseen behind the full-screen display. They are not started. What stays: the window manager
+# (labwc, which also delivers the TV remote's key presses to the display), the display layout (kanshi), and the
+# desktop's own start-up (lxsession-xdg-autostart). That one must stay: it starts the inhibitor that stops the TV
+# remote's power button (HDMI-CEC sends it as a Power key) from shutting the Pi down.
+# OURGLASS_FULL_DESKTOP=1, in the environment or in .env, keeps the whole desktop. Takes effect after a restart.
+LEAN_UNITS=(
+  pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service filter-chain.service
+  xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service xdg-document-portal.service
+  xdg-permission-store.service gvfs-daemon.service gvfs-udisks2-volume-monitor.service gvfs-afc-volume-monitor.service
+  gvfs-goa-volume-monitor.service gvfs-gphoto2-volume-monitor.service gvfs-mtp-volume-monitor.service mpris-proxy.service
+)
+FULL_DESKTOP="${OURGLASS_FULL_DESKTOP:-$(sed -n 's/^OURGLASS_FULL_DESKTOP=\([0-9]\).*/\1/p' "$ROOT/.env" | tail -1)}"
+if [ "$FULL_DESKTOP" = 1 ]; then
+  sed -i 's/^# ourglass-lean: //' "$AUTOSTART"
+  systemctl --user unmask "${LEAN_UNITS[@]}" >/dev/null 2>&1 || true
+  echo "✓ Full desktop kept (OURGLASS_FULL_DESKTOP=1)"
+else
+  sed -i -E 's@^(/usr/bin/lwrespawn /usr/bin/(pcmanfm-pi|wf-panel-pi)( .*)?)$@# ourglass-lean: \1@' "$AUTOSTART"
+  systemctl --user mask "${LEAN_UNITS[@]}" >/dev/null 2>&1 || true
+  echo "✓ Lean kiosk session: no taskbar, desktop icons or audio (OURGLASS_FULL_DESKTOP=1 keeps them)"
+fi
+
 # Output 1080p: a 4K TV otherwise gets 4K at 30 Hz, which a Pi 4 can't animate smoothly (the TV upscales 1080p cleanly).
 # Saved where Raspberry Pi OS's own Screen Configuration keeps it (kanshi), so it holds across reboots; an existing
 # layout is left alone, and OURGLASS_KEEP_RESOLUTION=1 skips this.
