@@ -24,15 +24,33 @@ PROFILE="$HOME/.cache/ourglass-chromium"
 sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' \
   "$PROFILE/Default/Preferences" 2>/dev/null || true
 
-# Raspberry Pi OS calls it chromium (Bookworm and later) or chromium-browser (older releases).
-BROWSER="$(command -v chromium || command -v chromium-browser || true)"
+# Start the browser itself, not Raspberry Pi OS's `chromium` wrapper script. The wrapper adds flags a wall display
+# pays for in memory on a 2 GB Pi (measured: ~60-90 MB): --force-renderer-accessibility (a second, accessible copy of
+# the page, always), --load-extension and --enable-remote-extensions (extension processes). The flags from it that
+# matter here are passed below: GLES through ANGLE (the Pi's GPU), GPU rasterisation, no /dev/shm (small on a Pi).
+# Elsewhere (no /usr/lib/chromium/chromium), the distribution's launcher is used as before.
+BROWSER=/usr/lib/chromium/chromium
+PI_FLAGS=(--use-angle=gles --enable-gpu-rasterization --disable-dev-shm-usage --no-default-browser-check --disable-pings)
+if [ ! -x "$BROWSER" ]; then
+  # Raspberry Pi OS calls it chromium (Bookworm and later) or chromium-browser (older releases).
+  BROWSER="$(command -v chromium || command -v chromium-browser || true)"
+  PI_FLAGS=()
+fi
 [ -n "$BROWSER" ] || { echo "Chromium is not installed: sudo apt install chromium" >&2; exit 1; }
+# Without these (the wrapper sets them), Chromium shows a "Google API keys are missing" bar across the screen.
+export GOOGLE_API_KEY=no GOOGLE_DEFAULT_CLIENT_ID=no GOOGLE_DEFAULT_CLIENT_SECRET=no
 
+# Memory: no extensions, no sync or background services, no spare renderer kept warm for a next tab that never comes,
+# no media router (casting). Translate is off so no bar ever offers to translate the page.
 exec "$BROWSER" --kiosk "$URL" \
+  "${PI_FLAGS[@]}" \
+  --disable-extensions --disable-component-extensions-with-background-pages --disable-background-networking \
+  --disable-sync --disable-default-apps --disable-breakpad --media-router=0 \
+  --disable-features=Translate,TranslateUI,MediaRouter,OptimizationHints,SpareRendererForSitePerProcess,AutofillServerCommunication \
   --user-data-dir="$PROFILE" \
   --ozone-platform=wayland \
   --noerrdialogs --disable-infobars --disable-session-crashed-bubble --no-first-run \
-  --disable-features=Translate,TranslateUI --disable-pinch --overscroll-history-navigation=0 \
+  --disable-pinch --overscroll-history-navigation=0 \
   --check-for-update-interval=31536000 --password-store=basic \
   --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding \
   --autoplay-policy=no-user-gesture-required

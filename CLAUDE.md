@@ -17,6 +17,15 @@ If a `CLAUDE.local.md` exists, it holds the local household's own setup (gitigno
   - nothing animates forever (measured: an infinite float cost ~60% of a core);
   - no `backdrop-filter`;
   - photos are pre-resized and pre-blurred.
+- **Memory budget (2 GB Pi 4):** the kiosk session is lean on purpose (docs/raspberry-pi.md, "A lean kiosk session"):
+  - **off:** audio (PipeWire), xdg portals (file pickers, screen share), taskbar and desktop icons, gvfs, Chromium
+    extensions, Chromium's accessibility tree (`--force-renderer-accessibility`), sync and background services;
+  - a feature that needs one of these must turn it back on deliberately (`deploy/install.sh` `LEAN_UNITS`,
+    `deploy/kiosk.sh` flags) and say what it costs;
+  - never remove `lxsession-xdg-autostart` from the session: it holds the inhibitor that stops the TV remote's power
+    button (CEC Power key) from shutting the Pi down;
+  - Chromium starts from `/usr/lib/chromium/chromium`, not the `chromium` wrapper: GPU flags live in `deploy/kiosk.sh`,
+    and only one `--disable-features=` may appear (the last one wins).
 - **Style:** dark "Glass" (iOS 26 / visionOS-like), playful, minimal text.
 - **New settings:** validated in `server/src/config.ts`, documented in `.env.example` and `docs/configuration.md`.
 
