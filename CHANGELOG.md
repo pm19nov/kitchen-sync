@@ -4,6 +4,8 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-11-30
+
 ### Added
 - **Change settings from the TV remote:** press OK twice and the phone-setup QR code appears again (the first press
   asks "Press OK again to change settings"); Back closes it. No SSH or `npm run setup` needed after the first day.
