@@ -37,7 +37,7 @@ Ourglass is one cohesive, glanceable design, read from across a room, that a $35
 - **Little delights:** emoji picked from event titles, a greeting by time of day, sparkles on birthdays and festivals, countdowns on quiet days. Includes a ready-made preset for Marathi festivals with Marathi names.
 - **Device health on screen:** CPU, memory, temperature and the Pi's under-voltage/throttling flags in a small pill (`SYSTEM_STATS=on|alerts|off`).
 - **Your formats:** °F or °C, 12- or 24-hour clock, weeks starting Sunday or Monday.
-- **Set up from your phone:** scan the QR code on the TV; no keyboard, no config files. A one-line installer sets up the Pi.
+- **Set up from your phone:** scan the QR code on the TV; no keyboard, no config files. To change something later, press OK twice on the TV remote. A one-line installer sets up the Pi.
 
 ### Built to run unattended
 
@@ -60,18 +60,18 @@ Flash **Raspberry Pi OS (64-bit)** with the desktop, connect the Pi to your TV a
 curl -fsSL https://raw.githubusercontent.com/pm19nov/ourglass/main/scripts/install-pi.sh | bash
 ```
 
-Reboot, and the TV shows a QR code. **Scan it with your phone** to set things up: search for your city, choose °F or °C, then add calendars and photos. Saving restarts the screen with your settings. Run the same line again any time to update to the newest [release](https://github.com/pm19nov/ourglass/releases). Details: [docs/raspberry-pi.md](docs/raspberry-pi.md).
+Reboot, and the TV shows a QR code. **Scan it with your phone** to set things up: search for your city, choose °F or °C, then add calendars and photos. Saving restarts the screen with your settings. To change something later, **press OK twice on the TV remote** and the QR code comes back. Run the same line again any time to update to the newest [release](https://github.com/pm19nov/ourglass/releases). Details: [docs/raspberry-pi.md](docs/raspberry-pi.md).
 
-### On any computer (to try it or to develop)
+### On any computer (no Raspberry Pi needed)
 
-You need **Node.js 22+**.
+**No Pi? An old laptop, Mac or mini PC plugged into the TV works too.** You need **Node.js 22+** and Chrome or Chromium.
 
 ```bash
 git clone https://github.com/pm19nov/ourglass.git && cd ourglass
-npm run app        # builds, starts on :8787 and opens the display
+npm run app -- --kiosk   # builds, starts on :8787 and opens the display full screen
 ```
 
-The first start shows the same QR code: set it up from your phone, or edit `.env` by hand (see [docs/configuration.md](docs/configuration.md)). Until a calendar is added you'll see sample events. Change settings later with `npm run setup`.
+The first start shows the same QR code: set it up from your phone, or edit `.env` by hand (see [docs/configuration.md](docs/configuration.md)). Until a calendar is added you'll see sample events. To change settings later, press Enter twice (or run `npm run setup`). Leave out `--kiosk` for a window, to try it or develop. What the Pi install adds on top: starting by itself at power-on, the self-healing watchdogs, and switching the TV on and off.
 
 ### Handy URLs
 

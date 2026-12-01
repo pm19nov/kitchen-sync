@@ -5,6 +5,12 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 ## [Unreleased]
 
 ### Added
+- **Change settings from the TV remote:** press OK twice and the phone-setup QR code appears again (the first press
+  asks "Press OK again to change settings"); Back closes it. No SSH or `npm run setup` needed after the first day.
+  On the Pi the installer adds a small keymap (`/etc/udev/hwdb.d/70-ourglass-remote.hwdb`) so the TV remote's OK and
+  Back reach the display as Enter and Esc. A keyboard's Enter and Esc work everywhere.
+- **No Raspberry Pi needed to use it:** `npm run app -- --kiosk` now opens Chrome or Chromium on Linux too, so an old
+  laptop or mini PC plugged into the TV works as the display.
 - **Releases:** each version is published on GitHub Releases, already built and tested. The Pi installer installs the
   latest release (checksum verified) instead of building `main` on the Pi, so installs and updates are faster and
   only get tested versions. `OURGLASS_VERSION=v0.2.0` picks a release; `OURGLASS_REF` still builds a branch from source.

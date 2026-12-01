@@ -100,6 +100,9 @@ jobs:
           test "$(head -c 4 ~/.local/share/icons/ourglass-blank/cursors/left_ptr)" = Xcur
           grep -q ourglass-kiosk ~/.config/labwc/autostart
           grep -q "enable --now ourglass.service ourglass-watchdog.service" ~/stubs.log
+          # The TV remote's OK → Enter and Back → Esc, as udev resolves them for the Pi's HDMI-CEC input device.
+          systemd-hwdb query 'evdev:name:vc4-hdmi-0:' | grep -qx 'KEYBOARD_KEY_00=enter'
+          systemd-hwdb query 'evdev:name:vc4-hdmi-1:' | grep -qx 'KEYBOARD_KEY_0d=esc'
       - name: Update (run again)
         env: { OURGLASS_HEALTH_CHECK: '0' }
         run: |

@@ -26,7 +26,8 @@ export function registerSetupRoutes(app: FastifyInstance, setup: SetupManager): 
     return reply.type('image/svg+xml').header('cache-control', 'no-store').send(svg);
   });
 
-  // Only from this device itself (the `npm run setup` command), even if HOST exposes the server to the network.
+  // Only from this device itself (the display, when OK is pressed twice on the TV remote, or `npm run setup`), even
+  // if HOST exposes the server to the network.
   app.post('/api/setup/start', async (req, reply) => {
     if (!isLoopback(req.ip)) return reply.code(403).send({ error: 'only from this device' });
     try {
@@ -35,6 +36,14 @@ export function registerSetupRoutes(app: FastifyInstance, setup: SetupManager): 
       // Usually the setup port is taken by another program.
       return reply.code(500).send({ error: `could not open the setup page: ${err instanceof Error ? err.message : err}` });
     }
+  });
+
+  // Back on the TV remote closes a session opened to change settings. First-run setup can't be closed: until it is
+  // saved there is nothing else to show.
+  app.post('/api/setup/stop', async (req, reply) => {
+    if (!isLoopback(req.ip)) return reply.code(403).send({ error: 'only from this device' });
+    if (setup.status().reason === 'requested') await setup.stop();
+    return setup.status();
   });
 }
 

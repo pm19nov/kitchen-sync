@@ -70,7 +70,7 @@ All endpoints are `GET`, return JSON and send `Cache-Control: no-store`, except 
 | `/api/photos` | `Sourced<Photo[]>`, each with `url` and `blurUrl` under `/photos/`. |
 | `/photos/<id>.jpg`, `/photos/<id>.blur.jpg` | The processed images (immutable, cached 7 days). Nothing else in the data folder is served. |
 | `/api/system` | `SystemStats`: CPU %, memory, SoC °C, Pi power flags, load, uptime. |
-| `/api/setup`, `/api/setup/qr.svg` | Whether phone setup is active, and its QR code (the display shows it). `POST /api/setup/start` opens it again; only from this device (`npm run setup`). |
+| `/api/setup`, `/api/setup/qr.svg` | Whether phone setup is active, and its QR code (the display shows it). `POST /api/setup/start` opens it again (OK twice on the remote, or `npm run setup`) and `POST /api/setup/stop` closes a session opened that way (Back); both only from this device. |
 | `/api/health` | Every source's `fetchedAt`, `stale` and `lastError`; the display's last heartbeat; the device stats; server memory and uptime. |
 | `POST /api/heartbeat` | Sent by the display every 30 s, but only while renders are succeeding. Body: `{view, heapMb, uptimeSeconds}`, at most 1 KB. |
 
