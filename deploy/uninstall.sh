@@ -7,8 +7,12 @@ systemctl --user disable --now ourglass-kiosk.service ourglass-watchdog.service 
 rm -f "$UNIT_DIR"/ourglass.service "$UNIT_DIR"/ourglass-kiosk.service "$UNIT_DIR"/ourglass-watchdog.service
 systemctl --user daemon-reload
 AUTOSTART="$HOME/.config/labwc/autostart"
-# Give the desktop back: taskbar and desktop icons (commented out by the lean kiosk session), audio, portals.
-[ -f "$AUTOSTART" ] && sed -i 's/^# ourglass-lean: //; /ourglass/d; /import-environment WAYLAND_DISPLAY/d' "$AUTOSTART"
+# Give the desktop back: taskbar and desktop icons (commented out of the system autostart by the lean kiosk session),
+# audio, portals. Lines in the user's autostart are only Ourglass's (labwc also runs the system one).
+[ -f "$AUTOSTART" ] && sed -i '/^# ourglass-lean: /d; /ourglass/d; /import-environment WAYLAND_DISPLAY/d' "$AUTOSTART"
+if grep -qs '^# ourglass-lean: ' /etc/xdg/labwc/autostart; then
+  sudo sed -i 's/^# ourglass-lean: //' /etc/xdg/labwc/autostart || echo "! Could not restore /etc/xdg/labwc/autostart" >&2
+fi
 systemctl --user unmask pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service \
   wireplumber.service filter-chain.service xdg-desktop-portal.service xdg-desktop-portal-gtk.service \
   xdg-desktop-portal-wlr.service xdg-document-portal.service xdg-permission-store.service gvfs-daemon.service \

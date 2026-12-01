@@ -100,6 +100,11 @@ Chromium is started directly (`/usr/lib/chromium/chromium`), not through Raspber
 adds `--force-renderer-accessibility` and loads extensions; the flags that matter on a Pi (GLES graphics, GPU
 rasterisation) are passed by `deploy/kiosk.sh` itself.
 
+The taskbar and desktop icons are started by the desktop's own autostart (`/etc/xdg/labwc/autostart`; the Raspberry Pi
+desktop runs it *and* `~/.config/labwc/autostart`, which holds only Ourglass's lines), so their two lines there are
+commented out, marked `# ourglass-lean:`. Package updates keep the change, and it is undone by `OURGLASS_FULL_DESKTOP=1` or
+`deploy/uninstall.sh`.
+
 What stays: the window manager (labwc, which also delivers the TV remote's buttons to the display), the display layout
 (kanshi), and the desktop's own start-up (`lxsession-xdg-autostart`). That last one must stay: it starts the inhibitor
 that keeps the TV remote's **power button** (HDMI-CEC sends it as a Power key) from shutting the Pi down.
