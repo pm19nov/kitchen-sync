@@ -20,7 +20,7 @@ If a `CLAUDE.local.md` exists, it holds the local household's own setup (gitigno
 - **Memory budget (2 GB Pi 4):** the kiosk session is lean on purpose (docs/raspberry-pi.md, "A lean kiosk session"):
   - **off:** audio (PipeWire), xdg portals (file pickers, screen share), taskbar and desktop icons, gvfs, Chromium
     extensions, Chromium's accessibility tree (`--force-renderer-accessibility`), sync and background services;
-  - a feature that needs one of these must turn it back on deliberately (`deploy/install.sh` `LEAN_UNITS`,
+  - a feature that needs one of these must turn it back on deliberately (`deploy/lean-session.sh` `LEAN_UNITS` and `LEAN_LINES`,
     `deploy/kiosk.sh` flags) and say what it costs;
   - labwc runs both `/etc/xdg/labwc/autostart` (taskbar and desktop icons commented out there, `# ourglass-lean:`) and
     `~/.config/labwc/autostart` (Ourglass's lines only; copying desktop lines into it starts them twice);

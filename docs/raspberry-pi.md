@@ -111,7 +111,7 @@ rasterisation) are passed by `deploy/kiosk.sh` itself.
 
 The taskbar and desktop icons are started by the desktop's own autostart (`/etc/xdg/labwc/autostart`; the Raspberry Pi
 desktop runs it *and* `~/.config/labwc/autostart`, which holds only Ourglass's lines), so their two lines there are
-commented out, marked `# ourglass-lean:`. Package updates keep the change, and it is undone by `OURGLASS_FULL_DESKTOP=1` or
+commented out, marked `# ourglass-lean:` (all of this is `deploy/lean-session.sh`). Package updates keep the change, and it is undone by `OURGLASS_FULL_DESKTOP=1` or
 `deploy/uninstall.sh`.
 
 What stays: the window manager (labwc, which also delivers the TV remote's buttons to the display), the display layout
