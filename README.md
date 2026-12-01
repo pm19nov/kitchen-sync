@@ -60,7 +60,7 @@ Flash **Raspberry Pi OS (64-bit)** with the desktop, connect the Pi to your TV a
 curl -fsSL https://raw.githubusercontent.com/pm19nov/ourglass/main/scripts/install-pi.sh | bash
 ```
 
-Reboot, and the TV shows a QR code. **Scan it with your phone** to set things up: search for your city, choose °F or °C, then add calendars and photos. Saving restarts the screen with your settings. Run the same line again any time to update. Details: [docs/raspberry-pi.md](docs/raspberry-pi.md).
+Reboot, and the TV shows a QR code. **Scan it with your phone** to set things up: search for your city, choose °F or °C, then add calendars and photos. Saving restarts the screen with your settings. Run the same line again any time to update to the newest [release](https://github.com/pm19nov/ourglass/releases). Details: [docs/raspberry-pi.md](docs/raspberry-pi.md).
 
 ### On any computer (to try it or to develop)
 

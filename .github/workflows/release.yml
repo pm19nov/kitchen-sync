@@ -1,0 +1,53 @@
+name: Release
+
+# Pushing a tag like v0.2.0 publishes a GitHub Release with the built Ourglass (ourglass.tar.gz, made by
+# scripts/pack-release.mjs) and its checksum. The Pi installer downloads the latest release, so a Pi no longer builds
+# from source. A tag with a hyphen (v0.3.0-beta.1) becomes a pre-release, which the installer skips unless it is asked
+# for by name (OURGLASS_VERSION). See CONTRIBUTING.md → Releasing.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Tag matches package.json and the changelog
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p 'require("./package.json").version')"
+          [ "$pkg" = "$v" ] || { echo "::error::Tag $GITHUB_REF_NAME but package.json says $pkg"; exit 1; }
+          # The release notes are this version's section of CHANGELOG.md, from its heading to the next one.
+          awk -v h="## [$v]" 'index($0, h) == 1 { f = 1; next } f && /^## \[/ { exit } f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no '## [$v]' section"; exit 1; }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run format:check
+      - run: npm test
+      - run: node scripts/check-secrets.mjs
+      - run: npm run build
+      - name: Pack
+        run: |
+          node scripts/pack-release.mjs --out ourglass.tar.gz --id "$GITHUB_REF_NAME"
+          sha256sum ourglass.tar.gz > ourglass.tar.gz.sha256
+          tar -tzf ourglass.tar.gz | grep -qx 'dist/node/server/src/index.js'
+          test "$(tar -xzOf ourglass.tar.gz RELEASE)" = "$GITHUB_REF_NAME"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=()
+          case "$GITHUB_REF_NAME" in *-*) pre=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" ourglass.tar.gz ourglass.tar.gz.sha256 \
+            --title "Ourglass $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag "${pre[@]}"
