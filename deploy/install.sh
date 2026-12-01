@@ -44,54 +44,11 @@ done
 systemctl --user daemon-reload
 systemctl --user enable --now ourglass.service ourglass-watchdog.service
 
-# The kiosk needs the desktop session (Wayland), so the session starts it (labwc autostart), not boot.
-# The Raspberry Pi desktop starts labwc with -m (merge config): labwc runs the system autostart *and* the user's. So the
-# user's file holds only Ourglass's lines. Earlier versions copied the desktop's own lines into it, which started every
-# desktop program twice (two taskbars, two kanshi); those copies are removed here.
-AUTOSTART="$HOME/.config/labwc/autostart"
-SYSTEM_AUTOSTART=/etc/xdg/labwc/autostart
-touch "$AUTOSTART"
-if [ -f "$SYSTEM_AUTOSTART" ]; then
-  while IFS= read -r line; do
-    plain="${line#\# ourglass-lean: }"
-    [ -n "$plain" ] || continue
-    grep -vxF -e "$plain" -e "# ourglass-lean: $plain" "$AUTOSTART" >"$AUTOSTART.tmp" || true
-    mv "$AUTOSTART.tmp" "$AUTOSTART"
-  done <"$SYSTEM_AUTOSTART"
-fi
-grep -q ourglass-kiosk "$AUTOSTART" || cat deploy/labwc-autostart >>"$AUTOSTART"
-
-# Lean kiosk session: on a 2 GB Pi the desktop's taskbar, desktop icons, audio, file portals and USB/phone/camera
-# monitors cost ~120 MB, unseen behind the full-screen display. They are not started. What stays: the window manager
-# (labwc, which also delivers the TV remote's key presses to the display), the display layout (kanshi), and the
-# desktop's own start-up (lxsession-xdg-autostart). That one must stay: it starts the inhibitor that stops the TV
-# remote's power button (HDMI-CEC sends it as a Power key) from shutting the Pi down.
-# The taskbar and desktop icons are started by the system autostart, so their two lines there are commented out
-# (marked "# ourglass-lean: ", and put back by OURGLASS_FULL_DESKTOP=1 or uninstall.sh). It is a configuration file,
-# so package updates keep the change. Needs sudo without a password (Raspberry Pi OS's first user has it).
+# The kiosk needs the desktop session (Wayland), so the session starts it (labwc autostart), not boot. On a 2 GB Pi the
+# session around it is lean: no taskbar, desktop icons, audio, portals or device monitors (deploy/lean-session.sh).
 # OURGLASS_FULL_DESKTOP=1, in the environment or in .env, keeps the whole desktop. Takes effect after a restart.
-LEAN_UNITS=(
-  pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service filter-chain.service
-  xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service xdg-document-portal.service
-  xdg-permission-store.service gvfs-daemon.service gvfs-udisks2-volume-monitor.service gvfs-afc-volume-monitor.service
-  gvfs-goa-volume-monitor.service gvfs-gphoto2-volume-monitor.service gvfs-mtp-volume-monitor.service mpris-proxy.service
-)
-LEAN_LINES='^(/usr/bin/lwrespawn /usr/bin/(pcmanfm-pi|wf-panel-pi)( .*)?)$'
 FULL_DESKTOP="${OURGLASS_FULL_DESKTOP:-$(sed -n 's/^OURGLASS_FULL_DESKTOP=\([0-9]\).*/\1/p' "$ROOT/.env" | tail -1)}"
-if [ "$FULL_DESKTOP" = 1 ]; then
-  if grep -qs '^# ourglass-lean: ' "$SYSTEM_AUTOSTART"; then
-    sudo -n sed -i 's/^# ourglass-lean: //' "$SYSTEM_AUTOSTART" || echo "! Could not restore $SYSTEM_AUTOSTART (needs sudo)" >&2
-  fi
-  systemctl --user unmask "${LEAN_UNITS[@]}" >/dev/null 2>&1 || true
-  echo "✓ Full desktop kept (OURGLASS_FULL_DESKTOP=1)"
-else
-  if grep -Eqs "$LEAN_LINES" "$SYSTEM_AUTOSTART"; then
-    sudo -n sed -i -E "s@$LEAN_LINES@# ourglass-lean: \\1@" "$SYSTEM_AUTOSTART" ||
-      echo "! Could not turn off the taskbar in $SYSTEM_AUTOSTART (needs sudo); the rest of the lean session applies" >&2
-  fi
-  systemctl --user mask "${LEAN_UNITS[@]}" >/dev/null 2>&1 || true
-  echo "✓ Lean kiosk session: no taskbar, desktop icons or audio (OURGLASS_FULL_DESKTOP=1 keeps them)"
-fi
+if [ "$FULL_DESKTOP" = 1 ]; then deploy/lean-session.sh full; else deploy/lean-session.sh lean; fi
 
 # The TV remote's OK and Back buttons (deploy/ourglass-remote.hwdb): OK twice opens the phone setup, Back closes it.
 # The kernel sends them as keys the browser can't see; this makes them Enter and Esc. Needs sudo without a password,

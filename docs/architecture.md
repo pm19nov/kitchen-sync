@@ -33,7 +33,7 @@ Ourglass is a small Node server and a framework-free web page, both written in T
 | `web/src/glass.ts` | The four screens, the glass panes, keyboard navigation and the stats pill. |
 | `web/src/demo.ts` | The live demo's built-in data (`npm run build:demo`, published to GitHub Pages by `.github/workflows/pages.yml`). |
 | `web/src/fader.ts` | The photo crossfade, and whether a photo fills the screen or is shown whole. |
-| `deploy/` | systemd user units (templates), the kiosk launcher, `install.sh`, `uninstall.sh`, and `activate.sh` (switch to a release with a health check and automatic rollback; the decision logic is `server/src/release.ts`). |
+| `deploy/` | systemd user units (templates), the kiosk launcher (`kiosk.sh`, Chromium's flags), `lean-session.sh` (which desktop programs run around the kiosk), `install.sh`, `uninstall.sh`, and `activate.sh` (switch to a release with a health check and automatic rollback; the decision logic is `server/src/release.ts`). |
 
 ## Data sources and caching
 
@@ -116,6 +116,34 @@ What made the difference, and what contributions must keep:
 - **Photos are stored at 1920 px** and decoded before they fade in. Hidden screens get `visibility: hidden`.
 - **The stats pill updates in place,** without a full re-render, which would replay the entrance motion.
 - **On the server,** sharp runs on one thread with no cache, and the server runs at lower priority than the browser.
+
+## Memory budget
+
+Measured on a Raspberry Pi 4 with 2 GB, Raspberry Pi OS Trixie, 1080p, real calendars and a 155-photo album
+(December 2026). "In use" is total minus the kernel's *available* memory, which is what the stats pill shows.
+
+| | Before the lean session | After |
+|---|---|---|
+| RAM in use | 920 MB (50%), after 2 days up | 717 MB (38%), 5 minutes after a restart |
+| Desktop programs nobody sees | 156 MB (taskbar twice, desktop icons, audio, portals, device monitors) | none |
+| Swap in use | 119 MB | 0 |
+
+After, by process (PSS: shared memory split fairly between the processes using it; totals add up):
+
+| | Memory | CPU (60 s, idle Home screen with a photo crossfade) |
+|---|---|---|
+| Chromium (browser, page, GPU, network, storage) | ~510 MB | 13% of one core |
+| Ourglass server (Node) | 86 MB | 0.2% |
+| Ourglass watchdog (Node) | 45 MB | under 0.1% |
+| labwc, kanshi, NetworkManager, systemd and the rest | 70 MB | ~1% |
+
+Overall: 3.5% of the four cores busy, 44–46 °C with no throttling, the CPU at its full 1.8 GHz.
+
+Chromium's share looks larger than before only because it no longer splits its graphics and font libraries with the
+desktop programs. What was removed, and what must stay, is in [raspberry-pi.md](raspberry-pi.md#what-gets-installed)
+("A lean kiosk session"). Not worth it: Node engine flags (`--max-semi-space-size`) saved ~4 MB per process, and
+`--jitless` breaks Node's `fetch`. Still to look at: a 62 MB Chromium "browser UI" renderer that runs even in kiosk
+mode.
 
 ## Testing
 

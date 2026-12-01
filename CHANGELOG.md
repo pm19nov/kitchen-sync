@@ -41,7 +41,7 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - The power status was empty on Raspberry Pi OS Trixie. It now comes from `vcgencmd` and the kernel's under-voltage sensor.
 
 ### Changed
-- **Lean kiosk on the Pi: ~190 MB more free RAM.** Chromium starts without Raspberry Pi OS's wrapper flags (forced
+- **Lean kiosk on the Pi:** RAM in use on a 2 GB Pi 4 went from ~920 MB (50%) to ~720 MB (38%). Chromium starts without Raspberry Pi OS's wrapper flags (forced
   accessibility tree, extensions), and the taskbar, desktop icons, audio, file portals and device monitors no longer run
   behind the display. `OURGLASS_FULL_DESKTOP=1` keeps the desktop. See docs/raspberry-pi.md.
 - Renamed to **Ourglass**.
