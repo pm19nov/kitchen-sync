@@ -110,6 +110,24 @@ jobs:
           grep -q "Dependencies unchanged (reused)" update.log
           test "$(cat ~/ourglass/current/RELEASE)" != "$first"
           test -d ~/ourglass/releases/"$first" # the previous release is kept for a rollback
+      - name: Install a release archive (as from GitHub Releases)
+        # The default path for users: download ourglass.tar.gz (as the Release workflow packs it), check it, switch.
+        env: { OURGLASS_HEALTH_CHECK: '0', OURGLASS_NO_SYSTEM: '1' }
+        run: |
+          (cd ~/ourglass/src && node scripts/pack-release.mjs --out "$RUNNER_TEMP/ourglass.tar.gz" --id v0.0.0-ci)
+          (cd "$RUNNER_TEMP" && sha256sum ourglass.tar.gz > ourglass.tar.gz.sha256)
+          export OURGLASS_RELEASE_URL="file://$RUNNER_TEMP/ourglass.tar.gz"
+          bash scripts/install-pi.sh | tee release.log
+          ! grep -q "Building" release.log
+          grep -q "updated to v0.0.0-ci" release.log
+          test "$(readlink ~/ourglass/current)" = releases/v0.0.0-ci
+          bash scripts/install-pi.sh | tee again.log
+          grep -q "Already up to date (v0.0.0-ci)" again.log
+          # A damaged download is refused, and nothing changes.
+          echo "0000000000000000000000000000000000000000000000000000000000000000  ourglass.tar.gz" > "$RUNNER_TEMP/ourglass.tar.gz.sha256"
+          ! bash scripts/install-pi.sh 2> damaged.log
+          grep -q "checksum mismatch" damaged.log
+          test "$(readlink ~/ourglass/current)" = releases/v0.0.0-ci
       - name: Installed server starts in phone-setup mode
         run: |
           cd ~/ourglass

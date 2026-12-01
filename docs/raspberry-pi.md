@@ -47,13 +47,20 @@ curl -fsSL https://raw.githubusercontent.com/pm19nov/ourglass/main/scripts/insta
 
 The installer:
 - installs Node.js 22, Chromium, git and a colour-emoji font;
-- downloads Ourglass into `~/ourglass/src` and builds it, which takes a couple of minutes, then switches to it with a
-  health check (see [Updating](#updating));
+- downloads the latest [release](https://github.com/pm19nov/ourglass/releases) (already built and tested, checksum
+  verified), installs its dependencies, then switches to it with a health check (see [Updating](#updating));
 - turns on desktop auto-login and turns off screen blanking;
 - sets up the services and watchdogs (below).
 
-It is safe to run again: that's also how you **update**. Options: `OURGLASS_DIR` (install folder), `OURGLASS_REF` (branch or tag),
-`OURGLASS_NO_SYSTEM=1` (don't change desktop and system settings).
+It is safe to run again: that's also how you **update**. Options (put them before `bash`, e.g. `| OURGLASS_VERSION=v0.2.0 bash`):
+
+| Option | What it does |
+|---|---|
+| `OURGLASS_VERSION=v0.2.0` | Install that release instead of the latest; also how you go back to an older one, or try a pre-release. |
+| `OURGLASS_REF=main` | Build a branch or tag from source on the Pi instead (slower; for trying unreleased changes). |
+| `OURGLASS_REPO=<git url>` | Install from a fork: its latest release, or built from source if it has none. |
+| `OURGLASS_DIR` | Install folder (default `~/ourglass`). |
+| `OURGLASS_NO_SYSTEM=1` | Don't change desktop and system settings. |
 
 ## 3. Set up from your phone
 
@@ -163,7 +170,9 @@ systemctl --user restart ourglass           # after editing .env
 
 ### Updating
 
-Run the installer line again. Or, from a computer with a copy of the project, send it what you have there:
+Run the installer line again: it installs the newest release, or says there is nothing to update. What changed in
+each release is on the [releases page](https://github.com/pm19nov/ourglass/releases) and in the
+[changelog](../CHANGELOG.md). Or, from a computer with a copy of the project, send it what you have there:
 
 ```bash
 npm run deploy                      # to ourglass.local

@@ -29,6 +29,20 @@ npm run format   # fix formatting
   `docs/configuration.md`, and have a sensible default.
 - **Visible changes** need a screenshot at 1920×1080, taken with `?demo=1` (never your real calendar or photos).
 
+## Releasing (maintainers)
+
+Pis install **releases**, not `main`: the installer downloads the latest GitHub Release's `ourglass.tar.gz`.
+So merging to `main` reaches the live demo straight away, but reaches TVs only when you release.
+
+1. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [x.y.z] – YYYY-MM-DD` and add an empty `## [Unreleased]` above it.
+2. `npm version x.y.z --no-git-tag-version`, commit both files and merge to `main`.
+3. Tag that commit and push the tag: `git tag vx.y.z && git push origin vx.y.z`.
+
+The [Release workflow](.github/workflows/release.yml) checks that the tag matches `package.json` and has a changelog
+section, runs the checks, builds, and publishes the release with that section as its notes. A tag with a hyphen
+(`v0.3.0-beta.1`) becomes a pre-release: the installer skips it unless asked for it by name (`OURGLASS_VERSION`).
+Follow [Semantic Versioning](https://semver.org): a new setting is a minor version, a fix is a patch.
+
 ## Design principles
 
 - **Glanceable from across the room:** minimal text, large type, no sentences where an emoji or a number will do.

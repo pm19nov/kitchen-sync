@@ -5,6 +5,9 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 ## [Unreleased]
 
 ### Added
+- **Releases:** each version is published on GitHub Releases, already built and tested. The Pi installer installs the
+  latest release (checksum verified) instead of building `main` on the Pi, so installs and updates are faster and
+  only get tested versions. `OURGLASS_VERSION=v0.2.0` picks a release; `OURGLASS_REF` still builds a branch from source.
 - **More detail on the calendar, sized for a TV:** full titles that wrap instead of "Happy Birt…", start–end times
   ("9:30–11 AM", "Until Sat"), places and event notes. Home shows the details of the next event; Week gives today a
   double-width column with them; Month shortens birthdays to "🎂 Maya" and moves "+N" beside the date. Larger type
