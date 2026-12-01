@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Start Ourglass on a Mac.
+# Start Ourglass on a Mac or a Linux computer (an old laptop or mini PC works as the display too).
 #
 #   ./scripts/start.sh            production build, served on :8787, opened in a Chrome app window
-#   ./scripts/start.sh --kiosk    same, but full-screen kiosk like the TV (quit with ⌘Q)
+#   ./scripts/start.sh --kiosk    same, but full-screen kiosk like the TV (quit with ⌘Q, or Alt-F4 on Linux)
 #   ./scripts/start.sh --dev      live-reload development (server :8787 + Vite :5173)
 #   ./scripts/start.sh --no-open  don't open a browser window
 #
@@ -97,15 +97,23 @@ say "Healthy: http://127.0.0.1:$PORT/api/health"
 
 # --- Open the display ------------------------------------------------------
 if [ "$OPEN" = 1 ]; then
+  # A separate profile makes Chrome honour the window flags even if it's already open.
+  FLAGS=(--user-data-dir="$ROOT/data/chrome-profile" --no-first-run --no-default-browser-check
+    # Chrome slows timers to once a minute in windows covered by others; the slideshow needs its 30s.
+    --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding)
+  if [ "$KIOSK" = 1 ]; then FLAGS+=(--kiosk "$URL"); else FLAGS+=(--app="$URL" --window-size=1920,1080); fi
+  # Linux (an old laptop or mini PC): the first Chrome or Chromium found; it keeps running after Ctrl-C.
+  LINUX_CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
   if [ -d "/Applications/Google Chrome.app" ]; then
-    # A separate profile makes Chrome honour the window flags even if it's already open.
-    FLAGS=(--user-data-dir="$ROOT/data/chrome-profile" --no-first-run --no-default-browser-check
-      # Chrome slows timers to once a minute in windows covered by others; the slideshow needs its 30s.
-      --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding)
-    if [ "$KIOSK" = 1 ]; then FLAGS+=(--kiosk "$URL"); else FLAGS+=(--app="$URL" --window-size=1920,1080); fi
     open -na "Google Chrome" --args "${FLAGS[@]}"
-  else
+  elif [ -n "$LINUX_CHROME" ]; then
+    nohup "$LINUX_CHROME" "${FLAGS[@]}" >/dev/null 2>&1 &
+  elif command -v open >/dev/null; then
     open "$URL"
+  elif command -v xdg-open >/dev/null; then
+    xdg-open "$URL" >/dev/null 2>&1 &
+  else
+    say "Open $URL in a browser"
   fi
   say "Opened $URL"
 fi

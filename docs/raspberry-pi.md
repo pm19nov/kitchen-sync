@@ -71,7 +71,9 @@ Reboot (`sudo reboot`). The TV shows a **QR code**. Scan it with your phone's ca
 
 **Save**, and the screen restarts with your settings.
 
-To change something later, run `cd ~/ourglass && npm run setup`. The QR code appears again for 30 minutes, or until you save.
+To change something later, **press OK twice on the TV remote** (or Enter twice on a keyboard): the first press asks
+"Press OK again to change settings", the second shows the QR code again for 30 minutes, or until you save. Back closes
+it. Over SSH, `cd ~/ourglass && npm run setup` does the same.
 You can also edit `~/ourglass/.env` directly ([docs/configuration.md](configuration.md)), then run `systemctl --user restart ourglass`.
 
 ### What gets installed
@@ -216,12 +218,16 @@ To test by hand: `cec-ctl -d /dev/cec0 --to 0 --standby`, then `--image-view-on`
 
 ## TV remote (HDMI-CEC)
 
-The display responds to ← → (switch screens), ↓ ↑ (page the Month screen through the next 6 months; a future month returns after 2 minutes) and Esc (back to
-the schedule). Any USB or Bluetooth remote that acts as a keyboard works without setup.
+The display responds to ← → (switch screens), ↓ ↑ (page the Month screen through the next 6 months; a future month returns after 2 minutes), Esc (back to
+the schedule) and OK/Enter twice (change settings: the phone-setup QR code; Back/Esc closes it). Any USB or Bluetooth
+remote that acts as a keyboard works without setup.
 
 Many TVs also send their own remote's buttons to the Pi over HDMI-CEC, and Raspberry Pi OS turns them into arrow key
-presses by itself, so the TV remote just works (confirmed on a Hisense). If yours doesn't, check that HDMI-CEC is on in
-the TV's settings; `cec-ctl -d /dev/cec0 --monitor` shows whether button presses arrive.
+presses by itself, so the TV remote just works (confirmed on a Hisense). OK and Back arrive as keys the browser can't
+use, so the installer adds a small keymap, `/etc/udev/hwdb.d/70-ourglass-remote.hwdb`
+([deploy/ourglass-remote.hwdb](../deploy/ourglass-remote.hwdb)), that turns them into Enter and Esc. If the remote
+doesn't work, check that HDMI-CEC is on in the TV's settings; `cec-ctl -d /dev/cec0 --monitor` shows whether button
+presses arrive.
 
 ## Troubleshooting
 

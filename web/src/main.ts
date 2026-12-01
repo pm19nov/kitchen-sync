@@ -15,6 +15,7 @@ import './styles.css';
 
 import { type Agenda, buildAgenda } from '../../shared/agenda.js';
 import { type Countdown, countdowns, type DayPhase, dayPhase, nextUp, type NextUp } from '../../shared/brief.js';
+import { OK_AGAIN_MS, setupKey } from '../../shared/remote.js';
 import { sampleEvents } from '../../shared/sample.js';
 import { dateKey, zonedParts, zonedToInstant } from '../../shared/time.js';
 import { setClockFormat } from '../../shared/format.js';
@@ -260,7 +261,9 @@ interface SetupStatus {
 }
 
 let setupCard: HTMLElement | null = null;
+let setupStatus: SetupStatus = { active: false, reason: null, url: null };
 function showSetup(status: SetupStatus): void {
+  setupStatus = status;
   if (!status.active || !status.url) {
     setupCard?.remove();
     setupCard = null;
@@ -288,6 +291,12 @@ function showSetup(status: SetupStatus): void {
   url.className = 'setup-url';
   url.textContent = status.url.replace(/\?t=.*/, '');
   text.append(title, steps, url);
+  if (!firstRun) {
+    const close = document.createElement('div');
+    close.className = 'setup-close';
+    close.textContent = 'Press Back on the remote to close.';
+    text.append(close);
+  }
   setupCard = document.createElement('div');
   setupCard.className = 'setup-layer';
   setupCard.dataset.src = src;
@@ -298,6 +307,62 @@ function showSetup(status: SetupStatus): void {
   stage.append(setupCard);
 }
 if (!DEMO) poll<SetupStatus>('setup', '/api/setup', 10_000, showSetup, { timeoutMs: 5_000, redraw: false });
+
+// ---------- Change settings from the TV remote: OK, then OK again; Back closes ----------
+
+let okArmedUntil = 0;
+let remoteHint: HTMLElement | null = null;
+let remoteHintTimer: number | undefined;
+
+/** A small pill at the bottom of the screen for a few seconds. */
+function showRemoteHint(text: string, ms: number): void {
+  if (!remoteHint) {
+    remoteHint = document.createElement('div');
+    remoteHint.className = 'remote-hint';
+    stage.append(remoteHint);
+  }
+  const hint = remoteHint;
+  hint.textContent = text;
+  // Next frame, so a new pill fades in rather than appearing at full opacity.
+  requestAnimationFrame(() => hint.classList.add('shown'));
+  clearTimeout(remoteHintTimer);
+  remoteHintTimer = window.setTimeout(() => hint.classList.remove('shown'), ms);
+}
+
+function hideRemoteHint(): void {
+  clearTimeout(remoteHintTimer);
+  remoteHint?.classList.remove('shown');
+}
+
+async function setupRequest(action: 'start' | 'stop'): Promise<void> {
+  try {
+    const res = await fetch(`/api/setup/${action}`, { method: 'POST', signal: AbortSignal.timeout(8_000), cache: 'no-store' });
+    if (!res.ok) throw new Error(`setup ${action} responded ${res.status}`);
+    showSetup((await res.json()) as SetupStatus);
+  } catch (err) {
+    console.warn('[setup]', err);
+    if (action === 'start') showRemoteHint('Couldn’t open settings. Try again in a moment.', 6_000);
+  }
+}
+
+if (!DEMO) {
+  window.addEventListener('keydown', (e) => {
+    const action = setupKey(e.key, setupStatus, okArmedUntil, Date.now());
+    if (!action) return;
+    // The remote's Back is the browser's Back key: there's no page to go back to.
+    e.preventDefault();
+    if (action === 'arm') {
+      okArmedUntil = Date.now() + OK_AGAIN_MS;
+      showRemoteHint('Press OK again to change settings', OK_AGAIN_MS);
+    } else if (action === 'open') {
+      okArmedUntil = 0;
+      hideRemoteHint();
+      void setupRequest('start');
+    } else {
+      void setupRequest('stop');
+    }
+  });
+}
 
 poll<Sourced<Weather>>('weather', '/api/weather', 5 * MINUTE, (w) => (weather = w));
 poll<Sourced<CalendarEvent[]>>('events', '/api/events', 2 * MINUTE, (e) => (events = e));

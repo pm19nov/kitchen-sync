@@ -198,6 +198,31 @@ describe('setup routes on the local server', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('Back on the remote closes a session opened to change settings, never first-run setup', async () => {
+    const { buildSetupOnlyApp } = await import('../server/src/setup/routes.js');
+    const dir = await mkdtemp(path.join(tmpdir(), 'ourglass-stop-'));
+    const setup = new SetupManager({ envFile: path.join(dir, '.env'), port: 0, onSaved: () => {} });
+    const app = await buildSetupOnlyApp({ staticDir: '/nonexistent', setup });
+    const stop = (remoteAddress = '127.0.0.1') => app.inject({ method: 'POST', url: '/api/setup/stop', remoteAddress });
+    try {
+      // Nothing open: a harmless no-op.
+      expect((await stop()).json()).toMatchObject({ active: false });
+
+      await setup.start('requested');
+      expect((await stop('192.168.1.9')).statusCode).toBe(403);
+      expect(setup.status().active).toBe(true);
+      expect((await stop()).json()).toEqual({ active: false, reason: null, url: null });
+      expect((await app.inject('/api/setup/qr.svg')).statusCode).toBe(404);
+
+      await setup.start('first-run');
+      expect((await stop()).json()).toMatchObject({ active: true, reason: 'first-run' });
+    } finally {
+      await setup.stop();
+      await app.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('setup robustness', () => {

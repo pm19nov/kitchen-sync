@@ -93,6 +93,21 @@ else
   echo "✓ Lean kiosk session: no taskbar, desktop icons or audio (OURGLASS_FULL_DESKTOP=1 keeps them)"
 fi
 
+# The TV remote's OK and Back buttons (deploy/ourglass-remote.hwdb): OK twice opens the phone setup, Back closes it.
+# The kernel sends them as keys the browser can't see; this makes them Enter and Esc. Needs sudo without a password,
+# like the lean session above, and applies straight away to the remote's input devices only.
+REMOTE_HWDB=/etc/udev/hwdb.d/70-ourglass-remote.hwdb
+if command -v systemd-hwdb >/dev/null && ! cmp -s deploy/ourglass-remote.hwdb "$REMOTE_HWDB"; then
+  if sudo -n install -D -m 644 deploy/ourglass-remote.hwdb "$REMOTE_HWDB" && sudo -n systemd-hwdb update; then
+    for dev in /sys/class/input/event*; do
+      if grep -qs '^vc4-hdmi-[0-9]*$' "$dev/device/name"; then sudo -n udevadm trigger --action=change "$dev" || true; fi
+    done
+    echo "✓ TV remote: OK and Back buttons set up (OK twice changes settings)"
+  else
+    echo "! Could not set up the TV remote's OK and Back buttons (needs sudo); the arrows still work" >&2
+  fi
+fi
+
 # Output 1080p: a 4K TV otherwise gets 4K at 30 Hz, which a Pi 4 can't animate smoothly (the TV upscales 1080p cleanly).
 # Saved where Raspberry Pi OS's own Screen Configuration keeps it (kanshi), so it holds across reboots; an existing
 # layout is left alone, and OURGLASS_KEEP_RESOLUTION=1 skips this.

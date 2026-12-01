@@ -21,4 +21,8 @@ systemctl --user unmask pipewire.socket pipewire.service pipewire-pulse.socket p
 ENV_FILE="$HOME/.config/labwc/environment"
 [ -f "$ENV_FILE" ] && sed -i '/ourglass-blank/d; /Ourglass: invisible pointer/d' "$ENV_FILE"
 rm -rf "$HOME/.local/share/icons/ourglass-blank"
+# The TV remote's OK and Back keys go back to the kernel's defaults (after the next restart).
+if [ -f /etc/udev/hwdb.d/70-ourglass-remote.hwdb ]; then
+  { sudo rm -f /etc/udev/hwdb.d/70-ourglass-remote.hwdb && sudo systemd-hwdb update; } || echo "! Could not remove /etc/udev/hwdb.d/70-ourglass-remote.hwdb" >&2
+fi
 echo "✓ Ourglass services removed (the mouse pointer is back after the next restart)."
