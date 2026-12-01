@@ -22,6 +22,8 @@ If a `CLAUDE.local.md` exists, it holds the local household's own setup (gitigno
     extensions, Chromium's accessibility tree (`--force-renderer-accessibility`), sync and background services;
   - a feature that needs one of these must turn it back on deliberately (`deploy/install.sh` `LEAN_UNITS`,
     `deploy/kiosk.sh` flags) and say what it costs;
+  - labwc runs both `/etc/xdg/labwc/autostart` (taskbar and desktop icons commented out there, `# ourglass-lean:`) and
+    `~/.config/labwc/autostart` (Ourglass's lines only; copying desktop lines into it starts them twice);
   - never remove `lxsession-xdg-autostart` from the session: it holds the inhibitor that stops the TV remote's power
     button (CEC Power key) from shutting the Pi down;
   - Chromium starts from `/usr/lib/chromium/chromium`, not the `chromium` wrapper: GPU flags live in `deploy/kiosk.sh`,

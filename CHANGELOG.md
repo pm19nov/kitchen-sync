@@ -24,12 +24,17 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - **Live demo** on GitHub Pages and an animated preview in the README.
 
 ### Fixed (found on a real Raspberry Pi 4)
+- Desktop programs started twice on the Pi (two taskbars, two display-layout daemons): the installer copied the
+  desktop's autostart into the user's, but the Raspberry Pi desktop runs both.
 - Memory ceilings were ignored: Raspberry Pi kernels boot with the memory controller off. `install.sh --system` turns it on, and the browser's ceiling now scales with RAM (it was 2500 MB, more than a 2 GB Pi has).
 - A 4K TV got 4K at 30 Hz. The installer now saves 1080p in the display settings (kanshi) so it holds across reboots.
 - The iCloud photo sync timed out once an album grew large: Apple took 20 s to answer for 155 photos, and the limit was 15 s. It is now 60 s.
 - The power status was empty on Raspberry Pi OS Trixie. It now comes from `vcgencmd` and the kernel's under-voltage sensor.
 
 ### Changed
+- **Lean kiosk on the Pi: ~190 MB more free RAM.** Chromium starts without Raspberry Pi OS's wrapper flags (forced
+  accessibility tree, extensions), and the taskbar, desktop icons, audio, file portals and device monitors no longer run
+  behind the display. `OURGLASS_FULL_DESKTOP=1` keeps the desktop. See docs/raspberry-pi.md.
 - Renamed to **Ourglass**.
 - `start.sh` restarts the server when settings are saved from the phone.
 
